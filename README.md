@@ -1,12 +1,12 @@
 # Peek ERP – local Docker setup
 
-This repo only holds the Docker setup and demo seed. The app code lives in two separate git repos,
-both included here:
+Peek ERP with the Peek Intelligence AI assistant. Everything is in this repository:
 
-| Folder | Repo | Branch |
+| Folder | What | Started from |
 |---|---|---|
-| `peek_erp_system_backend/`  | github.com/peekNode/peek_erp_system_backend  | `demo/client-demo` (= `fea-specific_api` + local fixes) |
-| `peek_erp_system_frontend/` | github.com/peekNode/peek_erp_system_frontend | `demo/client-demo` (= `fea-manual_modification` + local fixes) |
+| `peek_erp_system_backend/` | API services | `peek_erp_system_backend`, branch `demo/client-demo` |
+| `peek_erp_system_frontend/` | web app | `peek_erp_system_frontend`, branch `demo/client-demo` |
+| `docker/` | database setup and demo data | |
 
 ### Getting the code
 
