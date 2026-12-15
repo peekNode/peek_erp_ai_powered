@@ -14,7 +14,6 @@ CreditPayment.init(
     payment_code: {
       type: DataTypes.STRING(30),
       allowNull: false,
-      unique: true,
     },
     credit_uuid: {
       type: DataTypes.UUID,
@@ -46,6 +45,9 @@ CreditPayment.init(
     sequelize,
     modelName: 'CreditPayment',
     tableName: 'credit_payments',
+    indexes: [
+      { name: 'uq_credit_payments_payment_code', unique: true, fields: ['credit_uuid', 'payment_code'] },
+    ],
     underscored: true,
     timestamps: false, // Using fixed paid_at and custom deletion
     paranoid: true,

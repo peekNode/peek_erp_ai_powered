@@ -45,7 +45,7 @@ async function load(dir, reset) {
     child.once('close', next);
   });
   await write('BEGIN;\n');
-  if (reset) await write(`TRUNCATE ${Object.keys(TABLES).join(', ')}, daily_analytics CASCADE;\n`);
+  if (reset) await write(`TRUNCATE ${Object.keys(TABLES).join(', ')}, daily_analytics, number_counters CASCADE;\n`);
   for (const [table, cols] of Object.entries(TABLES)) {
     await write(`COPY ${table} (${cols.split(' ').join(', ')}) FROM STDIN;\n`);
     for await (const chunk of fs.createReadStream(path.join(dir, `${table}.copy`), { highWaterMark: 1 << 20 })) await write(chunk);

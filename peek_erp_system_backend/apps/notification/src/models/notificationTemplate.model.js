@@ -14,7 +14,6 @@ NotificationTemplate.init(
     name: {
       type: DataTypes.STRING(255),
       allowNull: false,
-      unique: true,
     },
     type: {
       type: DataTypes.ENUM('email', 'sms', 'push'),
@@ -34,6 +33,9 @@ NotificationTemplate.init(
     sequelize,
     modelName: 'NotificationTemplate',
     tableName: 'notification_templates',
+    indexes: [
+      { name: 'uq_notification_templates_name', unique: true, fields: ['name'] },
+    ],
     timestamps: true,
     createdAt: 'created_at',
     updatedAt: 'updated_at',

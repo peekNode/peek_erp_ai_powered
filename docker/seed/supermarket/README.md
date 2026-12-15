@@ -10,7 +10,7 @@ node docker/seed/supermarket/index.js --check    # only run the 16 consistency c
 ```
 
 `SCALE=0.2` makes a quieter shop, `DAYS=90` a shorter history, `SEED=7` a different year. Do not mix it
-with `demo-data.js` in the same database: both number their bills from 1.
+with `demo-data.js` in the same database: this one needs an empty business database.
 
 ## Logins (password `Demo@12345`)
 

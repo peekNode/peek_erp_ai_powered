@@ -14,7 +14,6 @@ CashTransaction.init(
     transaction_code: {
       type: DataTypes.STRING(30),
       allowNull: false,
-      unique: true,
     },
     business_id: {
       type: DataTypes.UUID,
@@ -62,6 +61,9 @@ CashTransaction.init(
     sequelize,
     modelName: 'CashTransaction',
     tableName: 'cash_transactions',
+    indexes: [
+      { name: 'uq_cash_transactions_transaction_code', unique: true, fields: ['business_id', 'transaction_code'] },
+    ],
     underscored: true,
     timestamps: true,
     paranoid: true,

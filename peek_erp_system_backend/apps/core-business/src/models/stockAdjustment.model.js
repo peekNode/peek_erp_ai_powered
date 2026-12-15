@@ -14,7 +14,6 @@ StockAdjustment.init(
     adjustment_code: {
       type: DataTypes.STRING(30),
       allowNull: false,
-      unique: true,
     },
     business_id: {
       type: DataTypes.UUID,
@@ -82,6 +81,9 @@ StockAdjustment.init(
     sequelize,
     modelName: 'StockAdjustment',
     tableName: 'stock_adjustments',
+    indexes: [
+      { name: 'uq_stock_adjustments_adjustment_code', unique: true, fields: ['business_id', 'adjustment_code'] },
+    ],
     underscored: true,
     timestamps: true,
   },

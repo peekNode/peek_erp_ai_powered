@@ -13,6 +13,7 @@ const app = require('./app');
 const { initSocket } = require('./sockets/notification.socket');
 
 const { sequelize, testConnection } = require('./config/database');
+const { applyUniqueRules } = require('./config/uniqueRules');
 require('./models'); // Import models to register them with Sequelize before syncing
 
 // RabbitMQ imports
@@ -28,6 +29,7 @@ async function startServer() {
 
   // Note: since we changed models completely, alter: true might drop columns or fail.
   // Note: since we changed models completely, force: true will drop all tables and recreate them cleanly
+  await applyUniqueRules(sequelize);
   await sequelize.sync({ alter: true });
 
   const server = http.createServer(app);

@@ -12,7 +12,10 @@ class CreditRepository {
   }
 
   async findByBusinessAndCode(businessId, creditCode) {
-    return await Credit.findOne({ where: { business_id: businessId, credit_code: creditCode } });
+    return await Credit.findOne({
+      where: { business_id: businessId, credit_code: creditCode },
+      paranoid: false, // deleted rows keep their number
+    });
   }
 
   async findByUuidAndBusinessLock(uuid, businessId, transaction) {

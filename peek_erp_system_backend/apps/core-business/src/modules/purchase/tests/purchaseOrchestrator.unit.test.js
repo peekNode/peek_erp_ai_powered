@@ -12,6 +12,7 @@ jest.mock('../../analytics/services/internal.service');
 jest.mock('../../notifications/services/internal.notification.service', () => ({
   notifyPurchaseReceived: jest.fn(),
 }));
+jest.mock('../../../utils/codeGenerator', () => ({ generateCode: jest.fn(async (p) => `${p}-0001`) }));
 jest.mock('../processors/purchase.processor');
 jest.mock('../repositories/purchase.repository');
 jest.mock('../repositories/return.repository');

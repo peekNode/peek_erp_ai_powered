@@ -12,7 +12,6 @@ const PushNotification = sequelize.define(
     notification_id: {
       type: DataTypes.STRING(50),
       allowNull: false,
-      unique: true,
     },
     event_id: {
       type: DataTypes.UUID,
@@ -82,6 +81,7 @@ const PushNotification = sequelize.define(
     updatedAt: 'updated_at',
     deletedAt: 'deleted_at',
     indexes: [
+      { name: 'uq_push_notifications_notification_id', unique: true, fields: ['notification_id'] },
       { fields: ['notification_id'] },
       { fields: ['user_id'] },
       { fields: ['status'] },

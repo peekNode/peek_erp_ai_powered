@@ -18,7 +18,6 @@ InstallmentContract.init(
     contract_code: {
       type: DataTypes.STRING(30),
       allowNull: false,
-      unique: true,
     },
     business_id: {
       type: DataTypes.UUID,
@@ -107,6 +106,7 @@ InstallmentContract.init(
     timestamps: true,
     paranoid: false,
     indexes: [
+      { name: 'uq_installment_contracts_contract_code', unique: true, fields: ['business_id', 'contract_code'] },
       { fields: ['business_id', 'status'] },
       { fields: ['customer_uuid'] },
       { fields: ['sale_uuid'] },

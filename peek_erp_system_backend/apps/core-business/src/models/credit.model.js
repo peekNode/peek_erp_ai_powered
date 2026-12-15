@@ -14,7 +14,6 @@ Credit.init(
     credit_code: {
       type: DataTypes.STRING(30),
       allowNull: false,
-      unique: true,
     },
     business_id: {
       type: DataTypes.UUID,
@@ -70,6 +69,9 @@ Credit.init(
     sequelize,
     modelName: 'Credit',
     tableName: 'credits',
+    indexes: [
+      { name: 'uq_credits_credit_code', unique: true, fields: ['business_id', 'credit_code'] },
+    ],
     underscored: true,
     timestamps: true,
     paranoid: true,

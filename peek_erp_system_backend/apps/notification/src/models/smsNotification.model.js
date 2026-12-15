@@ -13,7 +13,6 @@ const SmsNotification = sequelize.define(
     notification_id: {
       type: DataTypes.STRING(50),
       allowNull: false,
-      unique: true,
       // Logical notification reference ID. Indexed.
     },
     event_id: {
@@ -90,6 +89,7 @@ const SmsNotification = sequelize.define(
     updatedAt: 'updated_at',
     deletedAt: 'deleted_at',
     indexes: [
+      { name: 'uq_sms_notifications_notification_id', unique: true, fields: ['notification_id'] },
       { fields: ['phone_number'] }, // Note: indexing encrypted fields might not be useful for partial search, only exact match
       { fields: ['status'] },
       { fields: ['notification_id'] },

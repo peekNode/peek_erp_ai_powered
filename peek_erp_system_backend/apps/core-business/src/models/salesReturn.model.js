@@ -14,7 +14,6 @@ SalesReturn.init(
     sales_return_code: {
       type: DataTypes.STRING(30),
       allowNull: false,
-      unique: true,
     },
     sales_id: {
       type: DataTypes.UUID,
@@ -74,6 +73,9 @@ SalesReturn.init(
     sequelize,
     modelName: 'SalesReturn',
     tableName: 'sales_returns',
+    indexes: [
+      { name: 'uq_sales_returns_sales_return_code', unique: true, fields: ['business_id', 'sales_return_code'] },
+    ],
     underscored: true,
     timestamps: true,
     paranoid: true,

@@ -21,6 +21,7 @@ const cashProcessor = require('../../finance/processors/cash.processor');
 const bankProcessor = require('../../finance/processors/bank.processor');
 const loyaltyProcessor = require('../../customer/processors/loyalty.processor');
 
+jest.mock('../../../utils/codeGenerator', () => ({ generateCode: jest.fn(async (p) => `${p}-0001`) }));
 jest.mock('../processors/sales.processor');
 jest.mock('../repositories/sales.repository');
 jest.mock('../repositories/return.repository');
@@ -68,9 +69,6 @@ describe('SalesOrchestrator — Unit Tests', () => {
       expiry_date: null,
     });
 
-    // Code generation support for stock movement codes
-    stockMovementRepository.countAllForBusiness.mockResolvedValue(0);
-    stockMovementRepository.findByBusinessAndCode.mockResolvedValue(null);
     stockMovementService.recordMovement.mockResolvedValue({});
 
     // Payment processors

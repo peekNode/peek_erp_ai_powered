@@ -6,6 +6,7 @@ const creditRepository = require('../repositories/credit.repository');
 const chequeRepository = require('../repositories/cheque.repository');
 const { sequelize, Bank, BankTransaction, CashTransaction } = require('../../../models');
 const { branchScopeWhere } = require('../../../utils/requestContext');
+const { uniqueRef } = require('../../../utils/uniqueRef');
 const logger = require('../../../globals/logger');
 
 class TransactionService {
@@ -18,7 +19,7 @@ class TransactionService {
       const txPayload = {
         ...payload,
         created_by: userId,
-        transaction_code: payload.transaction_code || `BNK-${Date.now()}`,
+        transaction_code: payload.transaction_code || uniqueRef('BNK'),
       };
 
       const result = await bankProcessor.processTransaction(
@@ -42,7 +43,7 @@ class TransactionService {
       const txPayload = {
         ...payload,
         created_by: userId,
-        transaction_code: payload.transaction_code || `CSH-${Date.now()}`,
+        transaction_code: payload.transaction_code || uniqueRef('CSH'),
       };
 
       const result = await cashProcessor.processCashTransaction(businessId, txPayload, t);

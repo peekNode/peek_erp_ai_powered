@@ -13,6 +13,7 @@ class BankTransactionRepository {
   async findByBusinessAndCode(businessId, transactionCode) {
     return await BankTransaction.findOne({
       where: { business_id: businessId, transaction_code: transactionCode },
+      paranoid: false, // deleted rows keep their number
     });
   }
 

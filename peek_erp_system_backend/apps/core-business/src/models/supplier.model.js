@@ -14,7 +14,6 @@ Supplier.init(
     supplier_code: {
       type: DataTypes.STRING(50),
       allowNull: false,
-      unique: true,
     },
     business_id: {
       type: DataTypes.UUID,
@@ -60,6 +59,9 @@ Supplier.init(
     sequelize,
     modelName: 'Supplier',
     tableName: 'suppliers',
+    indexes: [
+      { name: 'uq_suppliers_supplier_code', unique: true, fields: ['business_id', 'supplier_code'] },
+    ],
     underscored: true,
     timestamps: true,
     paranoid: true,

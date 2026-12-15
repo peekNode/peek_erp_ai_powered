@@ -14,7 +14,6 @@ Bank.init(
     bank_code: {
       type: DataTypes.STRING(30),
       allowNull: false,
-      unique: true,
     },
     business_id: {
       type: DataTypes.UUID,
@@ -81,6 +80,9 @@ Bank.init(
     sequelize,
     modelName: 'Bank',
     tableName: 'banks',
+    indexes: [
+      { name: 'uq_banks_bank_code', unique: true, fields: ['business_id', 'bank_code'] },
+    ],
     underscored: true,
     timestamps: true,
     paranoid: true,

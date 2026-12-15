@@ -10,7 +10,10 @@ class BankRepository {
   }
 
   async findByBusinessAndCode(businessId, bankCode) {
-    return await Bank.findOne({ where: { business_id: businessId, bank_code: bankCode } });
+    return await Bank.findOne({
+      where: { business_id: businessId, bank_code: bankCode },
+      paranoid: false, // deleted rows keep their number
+    });
   }
 
   async findByUuidAndBusinessLock(uuid, businessId, transaction) {

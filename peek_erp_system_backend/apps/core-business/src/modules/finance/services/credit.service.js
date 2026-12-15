@@ -59,7 +59,7 @@ class CreditService {
       // 1. Log Payment into the Credit System natively
       const paymentPayload = {
         amount: payload.amount,
-        payment_code: payload.payment_code || `CR-PAY-${Date.now()}`,
+        payment_code: payload.payment_code || uniqueRef('CR-PAY'),
         remarks: payload.remarks || '',
         created_by: userId,
       };

@@ -14,7 +14,6 @@ Purchase.init(
     purchase_no: {
       type: DataTypes.STRING(30),
       allowNull: false,
-      unique: true,
     },
     business_id: {
       type: DataTypes.UUID,
@@ -73,6 +72,9 @@ Purchase.init(
     sequelize,
     modelName: 'Purchase',
     tableName: 'purchases',
+    indexes: [
+      { name: 'uq_purchases_purchase_no', unique: true, fields: ['business_id', 'purchase_no'] },
+    ],
     underscored: true,
     timestamps: true,
     paranoid: true,

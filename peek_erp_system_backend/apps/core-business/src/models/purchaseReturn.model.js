@@ -14,7 +14,6 @@ PurchaseReturn.init(
     purchase_return_id: {
       type: DataTypes.STRING(30),
       allowNull: false,
-      unique: true,
     },
     purchase_id: {
       type: DataTypes.UUID,
@@ -58,6 +57,9 @@ PurchaseReturn.init(
     sequelize,
     modelName: 'PurchaseReturn',
     tableName: 'purchase_returns',
+    indexes: [
+      { name: 'uq_purchase_returns_purchase_return_id', unique: true, fields: ['supplier_id', 'purchase_return_id'] },
+    ],
     underscored: true,
     timestamps: true,
     paranoid: true,

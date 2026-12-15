@@ -14,7 +14,6 @@ Customer.init(
     customer_code: {
       type: DataTypes.STRING(30),
       allowNull: false,
-      unique: true,
     },
     business_id: {
       type: DataTypes.UUID,
@@ -69,6 +68,9 @@ Customer.init(
     sequelize,
     modelName: 'Customer',
     tableName: 'customers',
+    indexes: [
+      { name: 'uq_customers_customer_code', unique: true, fields: ['business_id', 'customer_code'] },
+    ],
     underscored: true,
     timestamps: true,
     paranoid: true,

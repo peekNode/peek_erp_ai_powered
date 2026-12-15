@@ -5,6 +5,7 @@ require('./globals/logger');
 const app = require('./app');
 
 const { sequelize, testConnection } = require('./config/database');
+const { applyUniqueRules } = require('./config/uniqueRules');
 
 const PORT = process.env.PORT || 3002;
 
@@ -54,6 +55,7 @@ async function startServer() {
     console.warn('[core-business] FK migration warning (non-fatal):', e.message);
   }
 
+  await applyUniqueRules(sequelize);
   await sequelize.sync({ alter: true });
 
   // sync({ alter: true }) re-types every column, which drops PostgreSQL's planner statistics.

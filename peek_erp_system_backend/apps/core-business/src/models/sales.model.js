@@ -14,7 +14,6 @@ Sales.init(
     sales_no: {
       type: DataTypes.STRING(30),
       allowNull: false,
-      unique: true,
     },
     business_id: {
       type: DataTypes.UUID,
@@ -88,6 +87,9 @@ Sales.init(
     sequelize,
     modelName: 'Sales',
     tableName: 'sales',
+    indexes: [
+      { name: 'uq_sales_sales_no', unique: true, fields: ['business_id', 'sales_no'] },
+    ],
     underscored: true,
     timestamps: true, // Need created_at/updated_at/sold_at
     paranoid: true,
