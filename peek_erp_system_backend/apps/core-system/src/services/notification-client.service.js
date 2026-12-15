@@ -2,13 +2,16 @@ const axios = require('axios');
 const { User, UserRole, Role } = require('../models');
 const logger = require('../globals/logger');
 
+const PLATFORM_ROLES = ['Super Admin', 'Admin'];
+
 class NotificationClient {
   /**
    * Send a notification to specific roles
    * @param {string|string[]} roleNames
    * @param {Object} payload { title, message, meta }
+   * @param {string} [businessUuid] Roles of a business, such as Owner, are only reached inside this business
    */
-  static async sendToRoles(roleNames, payload) {
+  static async sendToRoles(roleNames, payload, businessUuid) {
     try {
       const roles = Array.isArray(roleNames) ? roleNames : [roleNames];
 
@@ -29,7 +32,12 @@ class NotificationClient {
         ],
       });
 
-      const userUuids = [...new Set(userRoles.map((ur) => ur.user_uuid))];
+      const allowed = userRoles.filter(
+        (ur) =>
+          PLATFORM_ROLES.includes(ur.role.name) ||
+          (businessUuid && ur.user.business_uuid === businessUuid),
+      );
+      const userUuids = [...new Set(allowed.map((ur) => ur.user_uuid))];
 
       if (userUuids.length === 0) {
         logger.warn(`No active users found for roles: ${roles.join(', ')}`);
@@ -67,7 +75,7 @@ class NotificationClient {
 
     try {
       await axios.post(
-        url,
+        `${url}/api/v1/notifications/send`,
         {
           ...payload,
           channels: payload.channels || ['push'],

@@ -5,8 +5,8 @@ the database of another one directly.
 
 | Document | Database | Tables | What is in it |
 |---|---|---|---|
-| [Core system](core-system.md) | `peek_erp_core_system` | 26 | businesses, branches, users, roles, settings, subscriptions |
-| [Business](core-business.md) | `peek_erp_core_business`, schema `public` | 34 | products, stock, sales, purchases, customers, money |
+| [Core system](core-system.md) | `peek_erp_core_system` | 27 | businesses, branches, users, roles, settings, subscriptions |
+| [Business](core-business.md) | `peek_erp_core_business`, schema `public` | 37 | products, stock, sales, purchases, customers, money |
 | [AI](ai.md) | `peek_erp_core_business`, schema `ai` | 13 | conversations, drafts, usage, suggestions at the till |
 | [Notification](notification.md) | `peek_erp_notification` | 5 | events, templates, push, email, SMS |
 
@@ -60,6 +60,8 @@ Solid line = enforced by the database. Dashed line = kept correct by the app onl
 |---|---|
 | An order is received | `purchases` becomes `received` → new batches in `current_stocks` → `stock_movements` (in). If it is completed with its payment, also the money in `bank_transactions`, `cash_transactions`, `cheques` or `credits` |
 | A bill is made | `sales` and `sales_items` → less in `current_stocks` → `stock_movements` (out) → money, as above → `loyalty_points` → `installment_contracts` if paid in installments |
+| A quotation is made | `quotations` and `quotation_items`, nothing else. Making a bill from it sets `sale_uuid` |
+| An instalment is paid | `installment_payments`, one or more → `installment_receipts` → `cash_transactions` or `bank_transactions` |
 | Goods come back | `sales_returns` and `sales_return_items` → `stock_movements` (in) → refund. The bill keeps its figures, only its status changes |
 | Stock is corrected or moved | `stock_adjustments` as `pending` → after approval `current_stocks` and `stock_movements` |
 | The AI prepares an order | `ai.actions` as `pending` → after approval the same tables as above |

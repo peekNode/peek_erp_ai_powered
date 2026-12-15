@@ -79,6 +79,7 @@ const createSaleSchema = Joi.object({
   cheque_due_date: Joi.date().iso().optional().allow(null),
 
   redeemed_points: Joi.number().integer().min(0).optional().default(0),
+  quotation_uuid: Joi.string().uuid().optional().allow(null),
   sold_at: Joi.date().iso().optional(),
   items: Joi.array().items(salesItemSchema).min(0).default([]),
   non_stock_items: Joi.array().items(nonStockSalesItemSchema).min(0).default([]),

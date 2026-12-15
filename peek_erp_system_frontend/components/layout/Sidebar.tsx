@@ -28,6 +28,7 @@ import {
   Layers,
   Zap,
   Sparkles,
+  Inbox,
 } from "lucide-react";
 import { cn } from "@/utils/cn";
 import { ROUTES } from "@/constants/routes";
@@ -204,6 +205,7 @@ const sidebarItems: SidebarGroup[] = [
         icon: CreditCard,
         requiredPermission: "subscription:subscription:list",
       },
+      { name: "Requests", href: ROUTES.SYSTEM.REQUESTS, icon: Inbox },
       { name: "Notifications", href: ROUTES.NOTIFICATIONS, icon: Bell },
       { name: "Settings", href: ROUTES.SYSTEM.SETTINGS, icon: Settings },
     ],

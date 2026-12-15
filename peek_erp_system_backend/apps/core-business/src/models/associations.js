@@ -34,6 +34,8 @@ const setupAssociations = (models) => {
     InstallmentPlan,
     InstallmentContract,
     InstallmentPayment,
+    Quotation,
+    QuotationItem,
   } = models;
 
   // ────────────────────────────────────────────────
@@ -179,6 +181,11 @@ const setupAssociations = (models) => {
   // ────────────────────────────────────────────────
   //  9. INSTALLMENT / HIRE PURCHASE
   // ────────────────────────────────────────────────
+  Quotation.hasMany(QuotationItem, { foreignKey: 'quotation_uuid', as: 'items' });
+  QuotationItem.belongsTo(Quotation, { foreignKey: 'quotation_uuid', as: 'quotation' });
+  QuotationItem.belongsTo(CurrentStock, { foreignKey: 'stock_uuid', as: 'stock', constraints: false });
+  Quotation.belongsTo(Customer, { foreignKey: 'customer_uuid', as: 'customer', constraints: false });
+
   if (InstallmentPlan && InstallmentContract && InstallmentPayment) {
     Product.hasMany(InstallmentPlan, { foreignKey: 'product_uuid', as: 'installmentPlans' });
     InstallmentPlan.belongsTo(Product, { foreignKey: 'product_uuid', as: 'product' });

@@ -70,7 +70,10 @@ apiClient.interceptors.response.use(
     // 🔍 Detect standard invalid token rejection
     const isInvalidToken = errorData?.error?.code === 'INVALID_TOKEN' || error.response?.status === 401;
 
-    if (isInvalidToken && !originalRequest._retry) {
+    // A 401 from the login means wrong details, not an expired session: nothing to renew
+    const isLogin = [API_ROUTES.AUTH.LOGIN, API_ROUTES.AUTH.TWO_FA_LOGIN].includes(originalRequest?.url ?? '');
+
+    if (isInvalidToken && !isLogin && !originalRequest._retry) {
       // 🧊 If already refreshing, queue this request
       if (isRefreshing) {
         return new Promise((resolve, reject) => {

@@ -21,6 +21,8 @@ router.get('/contracts/:id', controller.getContract);
 router.patch('/contracts/:id/status', controller.updateContractStatus);
 
 // ── Installment Payments ───────────────────────────────────────────────────
-router.post('/contracts/:id/payments/:paymentId/record', controller.recordPayment);
+router.post('/contracts/:id/payments', controller.recordPayment); // any amount
+router.post('/contracts/:id/payments/preview', controller.previewPayment); // saves nothing
+router.post('/contracts/:id/payments/:paymentId/record', controller.recordPayment); // up to this instalment
 
 module.exports = router;

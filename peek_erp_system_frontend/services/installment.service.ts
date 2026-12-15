@@ -7,6 +7,8 @@ import type {
   CalculatePayload,
   CalculateResult,
   RecordPaymentPayload,
+  PaymentPreview,
+  InstallmentReceipt,
 } from '@/types/installment.types';
 
 export type ContractSummary = Record<'total' | 'active' | 'completed' | 'defaulted' | 'cancelled', number>;
@@ -54,7 +56,14 @@ export const installmentService = {
 
   // ── Payments ─────────────────────────────────────────────────────────────
 
-  async recordPayment(contractUuid: string, paymentUuid: string, payload: RecordPaymentPayload): Promise<void> {
-    await apiClient.post(API_ROUTES.BUSINESS.INSTALLMENT_RECORD_PAYMENT(contractUuid, paymentUuid), payload);
+  async recordPayment(contractUuid: string, payload: RecordPaymentPayload): Promise<{ receipt: InstallmentReceipt }> {
+    const res = await apiClient.post(API_ROUTES.BUSINESS.INSTALLMENT_PAYMENTS(contractUuid), payload);
+    return res.data.data;
+  },
+
+  /** How an amount would be divided. Saves nothing. */
+  async previewPayment(contractUuid: string, amount: number): Promise<PaymentPreview> {
+    const res = await apiClient.post(`${API_ROUTES.BUSINESS.INSTALLMENT_PAYMENTS(contractUuid)}/preview`, { amount });
+    return res.data.data;
   },
 };

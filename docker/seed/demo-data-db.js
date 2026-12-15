@@ -72,7 +72,7 @@ const spread = (table, from, to, { col = 'created_at', set = '' } = {}) => `
 const TOUCHED = [
   'sales', 'purchases', 'credits', 'cheques', 'banks', 'bank_transactions', 'cash_transactions',
   'sales_returns', 'sales_return_items', 'purchase_returns', 'purchase_return_items',
-  'stock_adjustments', 'current_stocks', 'installment_contracts', 'installment_payments',
+  'stock_adjustments', 'current_stocks', 'installment_contracts', 'installment_payments', 'installment_receipts',
   'non_stock_sale_items', 'loyalty_points', 'customers', 'installment_plans', 'products',
   'categories', 'sub_categories', 'brands', 'suppliers', 'supplier_contacts', 'supplier_contracts',
 ];

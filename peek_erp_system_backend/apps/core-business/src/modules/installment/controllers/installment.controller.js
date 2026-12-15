@@ -2,6 +2,7 @@ const installmentService = require('../services/installment.service');
 const {
   upsertPlanSchema,
   recordPaymentSchema,
+  previewPaymentSchema,
   calculateSchema,
   queryContractsSchema,
 } = require('../validators/installment.validator');
@@ -69,7 +70,10 @@ class InstallmentController {
 
   async getContract(req, res, next) {
     try {
-      const contract = await installmentService.getContract(req.params.id, req.user.business_id);
+      const contract = await installmentService.getContractDetails(
+        req.params.id,
+        req.user.business_id,
+      );
       return res.json({ success: true, data: contract });
     } catch (e) {
       next(e);
@@ -108,13 +112,28 @@ class InstallmentController {
       }
       const result = await installmentService.recordPayment(
         req.params.id,
-        req.params.paymentId,
+        req.params.paymentId || null,
         req.user.business_id,
         req.user.branch_id,
         req.user.user_uuid,
         value,
       );
       return res.json({ success: true, data: result });
+    } catch (e) {
+      next(e);
+    }
+  }
+
+  async previewPayment(req, res, next) {
+    try {
+      const { error, value } = previewPaymentSchema.validate(req.body);
+      if (error) return next(ApiError.badRequest('Enter the amount that the customer pays.'));
+      const data = await installmentService.previewPayment(
+        req.params.id,
+        req.user.business_id,
+        value.amount,
+      );
+      return res.json({ success: true, data });
     } catch (e) {
       next(e);
     }

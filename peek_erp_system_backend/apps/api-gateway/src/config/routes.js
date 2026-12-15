@@ -1228,6 +1228,21 @@ module.exports = [
     },
   },
 
+  // ── Demo and application requests of the public website ─────────────────────
+  ...[
+    ['post', '/api/v1/contact-requests', true],
+    ['get', '/api/v1/contact-requests'],
+    ['patch', '/api/v1/contact-requests/:id'],
+  ].map(([method, path, isPublic = false]) => ({
+    path,
+    method,
+    public: isPublic,
+    proxy: {
+      target: CORE_SYSTEM_URL,
+      pathRewrite: { '^/api/v1': '/cs/api/v1' },
+    },
+  })),
+
   // ── Customer Display (POS dual-screen) ─────────────────────────────────────
   {
     // Express route patterns don't support "**"; use a prefix mount instead.

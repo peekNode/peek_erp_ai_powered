@@ -60,6 +60,7 @@ export function useCreateSale() {
     onSuccess: (sale) => {
       qc.invalidateQueries({ queryKey: SALE_KEYS.all });
       qc.invalidateQueries({ queryKey: ['inventory'] });
+      qc.invalidateQueries({ queryKey: ['quotations'] });
       toast.success(`Sale ${sale.sales_no} completed!`);
     },
     onError: (e: unknown) => {

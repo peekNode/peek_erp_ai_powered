@@ -54,7 +54,7 @@ function actionsFor(method, rel) {
   if (/^sales\/(returns(\/|$)|[^/]+\/return$)/.test(rel)) return ['REFUND'];
   if (/^ai\/recommendations\/[^/]+\/feedback$/.test(rel)) return ['UPDATE'];
   if (/^ai\/actions\/[^/]+\/approve$/.test(rel)) return ['APPROVE'];
-  if (/^installments\/calculate$/.test(rel)) return ['READ', 'LIST', 'CREATE'];
+  if (/^installments\/(calculate|contracts\/[^/]+\/payments\/preview)$/.test(rel)) return ['READ', 'LIST', 'CREATE'];
   if (/^customers\/loyalty\/[^/]+\/(earn|redeem)$/.test(rel)) return ['UPDATE'];
   switch (method) {
     case 'GET':

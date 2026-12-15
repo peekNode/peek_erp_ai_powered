@@ -3,7 +3,7 @@
 
 The daily work of the shops: products, stock, sales, purchases, customers and money. Owned by the `core-business` service. Its second part, the [AI tables](ai.md), is in the `ai` schema of the same database.
 
-Database `peek_erp_core_business`, schema `public`, 34 tables. [Back to the overview](README.md)
+Database `peek_erp_core_business`, schema `public`, 37 tables. [Back to the overview](README.md)
 
 - **→** link enforced by the database (solid line) · **⇢** link kept correct by the app only (dashed line)
 - Diagrams show keys and main columns; the tables below them show everything.
@@ -11,9 +11,9 @@ Database `peek_erp_core_business`, schema `public`, 34 tables. [Back to the over
 | Area | Tables |
 |---|---|
 | [Products and stock](#products-and-stock) | [products](#products), [categories](#categories), [sub_categories](#sub_categories), [brands](#brands), [current_stocks](#current_stocks), [stock_movements](#stock_movements), [stock_adjustments](#stock_adjustments), [stock_adjustment_items](#stock_adjustment_items), [daily_analytics](#daily_analytics) |
-| [Sales](#sales) | [sales](#sales), [sales_items](#sales_items), [non_stock_sale_items](#non_stock_sale_items), [sales_returns](#sales_returns), [sales_return_items](#sales_return_items) |
+| [Sales](#sales) | [sales](#sales), [sales_items](#sales_items), [non_stock_sale_items](#non_stock_sale_items), [quotations](#quotations), [quotation_items](#quotation_items), [sales_returns](#sales_returns), [sales_return_items](#sales_return_items) |
 | [Purchases and suppliers](#purchases-and-suppliers) | [suppliers](#suppliers), [supplier_contacts](#supplier_contacts), [supplier_contracts](#supplier_contracts), [purchases](#purchases), [purchase_items](#purchase_items), [purchase_returns](#purchase_returns), [purchase_return_items](#purchase_return_items) |
-| [Customers and installments](#customers-and-installments) | [customers](#customers), [loyalty_points](#loyalty_points), [loyalty_points_history](#loyalty_points_history), [installment_plans](#installment_plans), [installment_contracts](#installment_contracts), [installment_payments](#installment_payments) |
+| [Customers and installments](#customers-and-installments) | [customers](#customers), [loyalty_points](#loyalty_points), [loyalty_points_history](#loyalty_points_history), [installment_plans](#installment_plans), [installment_contracts](#installment_contracts), [installment_payments](#installment_payments), [installment_receipts](#installment_receipts) |
 | [Money](#money) | [banks](#banks), [bank_transactions](#bank_transactions), [cash_transactions](#cash_transactions), [cheques](#cheques), [credits](#credits), [credit_payments](#credit_payments) |
 | [Numbers](#numbers) | [number_counters](#number_counters) |
 
@@ -318,6 +318,19 @@ erDiagram
     varchar name
     numeric quantity
   }
+  quotations {
+    uuid uuid PK
+    varchar quotation_no
+    numeric total_amount
+    varchar status
+  }
+  quotations ||--o{ quotation_items : "quotation_uuid"
+  quotation_items {
+    uuid uuid PK
+    uuid quotation_uuid FK
+    varchar name
+    numeric quantity
+  }
   sales ||--o{ sales_returns : "sales_id"
   customers |o--o{ sales_returns : "customer_id"
   sales_returns {
@@ -401,6 +414,52 @@ Lines for things that are not in the product list, such as a delivery charge.
 Standard columns: `created_by`, `updated_by`, `deleted_by`, `created_at`, `updated_at`, `deleted_at`
 
 Indexes: `(sales_uuid)`
+
+#### quotations
+
+Offers to a customer. They change neither stock nor money until a bill is made from them.
+
+| Column | Type | Required | Key / link | Meaning |
+|---|---|---|---|---|
+| `uuid` | uuid | yes | **PK** | Unique id |
+| `quotation_no` | varchar(30) | yes |  | Quotation number |
+| `business_id` | uuid | yes | ⇢ [business](core-system.md#business) | Business it belongs to |
+| `branch_id` | uuid |  | ⇢ [branches](core-system.md#branches) | Branch it belongs to |
+| `customer_uuid` | uuid |  |  | The customer |
+| `customer_name` | varchar(150) |  |  | Name if the customer is not registered |
+| `gross_amount` | numeric(15,2) | yes |  | Before discount |
+| `total_discount` | numeric(15,2) | yes |  | Discount |
+| `total_amount` | numeric(15,2) | yes |  | Offer |
+| `valid_until` | date | yes |  | Last valid day |
+| `notes` | varchar(500) |  |  | Terms |
+| `with_signature` | boolean | yes |  | Printed with the authorised signature |
+| `status` | varchar(20) | yes |  | `open`, `converted` or `cancelled` |
+| `sale_uuid` | uuid |  |  | The bill made from it |
+
+Standard columns: `created_by`, `created_at`, `updated_at`
+
+Indexes: `(business_id, created_at)` · unique `(business_id, quotation_no)`
+
+#### quotation_items
+
+Lines of a quotation. Names and prices are copied, so a printed quotation never changes.
+
+| Column | Type | Required | Key / link | Meaning |
+|---|---|---|---|---|
+| `uuid` | uuid | yes | **PK** | Unique id |
+| `quotation_uuid` | uuid | yes | → [quotations](#quotations), deleted with it | The quotation |
+| `line_number` | integer | yes |  | Order on the paper |
+| `stock_uuid` | uuid |  |  | The stock batch; empty for things that are not in stock |
+| `product_uuid` | uuid |  |  | The product |
+| `name` | varchar(255) | yes |  | Name |
+| `sku` | varchar(100) |  |  | Product code |
+| `unit` | varchar(50) |  |  | Unit |
+| `quantity` | numeric(10,2) | yes |  | How many units |
+| `selling_price` | numeric(15,2) | yes |  | Selling price per unit |
+| `discount_per_unit` | numeric(15,2) | yes |  | Discount per unit |
+| `cost_per_unit` | numeric(15,2) |  |  | Cost, only for things that are not in stock |
+
+Indexes: `(quotation_uuid)`
 
 #### sales_returns
 
@@ -645,7 +704,7 @@ Standard columns: `created_by`, `updated_by`, `deleted_by`, `created_at`, `updat
 
 ## Customers and installments
 
-An installment contract belongs to one bill and is split into monthly payments.
+An installment contract belongs to one bill and is split into monthly payments. The customer may pay any amount: the oldest open month first, in it the special tax, the arrears interest, then the instalment. What is left reduces the next months.
 
 ```mermaid
 erDiagram
@@ -697,6 +756,11 @@ erDiagram
     uuid contract_uuid FK
     numeric amount
     enum status
+  }
+  installment_receipts {
+    uuid uuid PK
+    varchar receipt_code
+    numeric amount
   }
 ```
 
@@ -821,14 +885,46 @@ The monthly payments of a contract, all created at the start.
 | `due_date` | date | yes |  | Pay by |
 | `amount` | numeric(15,2) | yes |  | Amount of money |
 | `status` | enum |  |  | Present state: `pending`, `paid`, `overdue` |
-| `paid_at` | timestamptz |  |  | When it was paid |
-| `paid_amount` | numeric(15,2) |  |  | What was paid |
+| `paid_at` | timestamptz |  |  | When it was paid in full |
+| `paid_amount` | numeric(15,2) |  |  | Paid so far, without interest and tax |
 | `payment_method` | varchar(20) |  |  | Way of paying |
 | `transaction_ref` | varchar(60) |  |  | Reference |
+| `arrears_interest` | numeric(15,2) | yes |  | Interest for paying late, up to `interest_upto` |
+| `arrears_interest_paid` | numeric(15,2) | yes |  | Paid of it |
+| `arrears_tax` | numeric(15,2) | yes |  | Special tax on that interest |
+| `arrears_tax_paid` | numeric(15,2) | yes |  | Paid of it |
+| `interest_upto` | date |  |  | Interest is worked out up to this day |
 
 Standard columns: `created_by`, `created_at`, `updated_at`
 
 Indexes: unique `(contract_uuid, payment_number)` · `(status, due_date)`
+
+#### installment_receipts
+
+One receipt for each amount a customer paid on a contract.
+
+| Column | Type | Required | Key / link | Meaning |
+|---|---|---|---|---|
+| `uuid` | uuid | yes | **PK** | Unique id |
+| `receipt_code` | varchar(30) | yes |  | Receipt number |
+| `business_id` | uuid | yes | ⇢ [business](core-system.md#business) | Business it belongs to |
+| `branch_id` | uuid |  | ⇢ [branches](core-system.md#branches) | Branch it belongs to |
+| `contract_uuid` | uuid | yes |  | The contract |
+| `amount` | numeric(15,2) | yes |  | Amount of money |
+| `principal_amount` | numeric(15,2) | yes |  | Part for instalments |
+| `interest_amount` | numeric(15,2) | yes |  | Part for arrears interest |
+| `tax_amount` | numeric(15,2) | yes |  | Part for special tax |
+| `advance_amount` | numeric(15,2) | yes |  | Part for coming months |
+| `balance_after` | numeric(15,2) | yes |  | Still to pay afterwards |
+| `payment_method` | varchar(20) | yes |  | Way of paying |
+| `bank_uuid` | uuid |  |  | The bank account |
+| `transaction_ref` | varchar(60) |  |  | Number of the cash or bank entry |
+| `lines` | jsonb | yes |  | How the amount was divided |
+| `received_at` | timestamptz | yes |  | When |
+
+Standard columns: `created_by`, `created_at`, `updated_at`
+
+Indexes: unique `(business_id, receipt_code)` · `(contract_uuid)`
 
 ## Money
 

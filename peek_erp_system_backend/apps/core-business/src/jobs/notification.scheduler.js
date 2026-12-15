@@ -94,7 +94,7 @@ async function checkOverdueCredits() {
 async function checkDueInstallments() {
   const [rows] = await sequelize.query(`
     SELECT
-      ip.amount,
+      ip.amount - COALESCE(ip.paid_amount, 0) AS amount,
       ip.due_date,
       ic.contract_code,
       ic.business_id,

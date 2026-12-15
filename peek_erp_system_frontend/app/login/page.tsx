@@ -6,7 +6,6 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
 import { Loader2, Mail, Lock, Eye, EyeOff, Layers } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { toast } from "sonner";
 
 import { useAuth } from "@/hooks/useAuth";
 import { ROUTES } from "@/constants/routes";
@@ -45,9 +44,8 @@ export default function LoginPage() {
         email: data.email,
         password: data.password,
       });
-    } catch (error: any) {
-      toast.error(error?.message ?? "Invalid credentials — please try again.");
-      console.error("Login error:", error);
+    } catch {
+      // useAuth has already shown the reason
     } finally {
       setIsLoading(false);
     }
@@ -294,11 +292,13 @@ export default function LoginPage() {
             {/* Footer */}
             <p className="mt-6 text-center text-xs text-[#999]">
               No account?{" "}
+              {/* Plain link: the middleware decides what the main address shows */}
+              {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
               <a
-                href="#"
+                href="/#application"
                 className="text-indigo-500 font-medium hover:underline"
               >
-                Contact your system admin
+                Request the application
               </a>
             </p>
           </div>

@@ -304,6 +304,8 @@ export function canAccessRoute(
   context?: AccessContext,
 ): boolean {
   if (isPlatformRole(context) && isBusinessRoute(pathname)) return false;
+  // Requests from the public website concern only the people who run the platform
+  if (/^\/requests(?:\/.*)?$/.test(pathname)) return isPlatformRole(context);
   if (isBypassRole(context)) return true;
   const matchedPolicy = ROUTE_POLICIES.find((policy) => policy.pattern.test(pathname));
   if (!matchedPolicy) {

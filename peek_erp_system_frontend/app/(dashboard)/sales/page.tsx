@@ -46,6 +46,11 @@ import { Customer } from '@/types/crm.types';
 import { useSuggestions } from '@/hooks/useSuggestions';
 import { SuggestionBox } from './SuggestionBox';
 import { encodePriceCode } from '@/utils/priceCode';
+import { usePrintContext } from '@/hooks/usePrintContext';
+import { printSaleInvoice, type PrintContext } from '@/utils/printDocument';
+import type { Quotation } from '@/types/quotation.types';
+import { QuotationDialog } from './QuotationDialog';
+import { QuotationsTab } from './QuotationsTab';
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -53,20 +58,6 @@ const fmt = (n: number | string | undefined | null) =>
   Number(n ?? 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 const today = () => new Date().toISOString().slice(0, 10);
-
-/** Hook to derive print context from global stores — use inside any sub-component */
-function usePrintCtx(): PrintContext {
-  const { activeBusiness, activeBranch } = useBusinessStore();
-  const { user } = useAuthStore();
-  return {
-    businessName: activeBusiness?.name,
-    branchName: activeBranch?.name,
-    staffName:
-      user?.firstName || user?.lastName
-        ? `${user?.firstName ?? ''} ${user?.lastName ?? ''}`.trim()
-        : undefined,
-  };
-}
 
 /** Resolve product name from a SaleItem — tries direct product, then stock→product, then UUID */
 function itemName(item: import('@/types/sales.types').SaleItem): string {
@@ -1388,7 +1379,7 @@ function SaleDetailModal({
 }) {
   const { data: fetched, isLoading } = useSaleDetail(uuid ?? null);
   const sale = saleProp ?? fetched;
-  const pCtx = usePrintCtx();
+  const { ctx: pCtx } = usePrintContext();
 
   const gross = parseFloat(String(sale?.gross_amount ?? 0));
   const disc = parseFloat(String(sale?.total_discount ?? 0));
@@ -1540,7 +1531,7 @@ function HistoryTab({
   const [detailUuid, setDetailUuid] = useState<string | null>(null);
   const [returnSale, setReturnSale] = useState<Sale | null>(null);
   const cancelSale = useCancelSale();
-  const pCtx = usePrintCtx();
+  const { ctx: pCtx } = usePrintContext();
 
   const { data, isLoading } = useSales({
     page,
@@ -1701,167 +1692,6 @@ function HistoryTab({
   );
 }
 
-// ─── Invoice print helper ─────────────────────────────────────────────────────
-
-interface PrintContext {
-  businessName?: string;
-  branchName?: string;
-  staffName?: string;
-}
-
-function printSaleInvoice(sale: Sale, ctx: PrintContext = {}) {
-  const { businessName = '', branchName = '', staffName = '' } = ctx;
-  const stockItems = sale.items ?? [];
-  const nonStockItems = sale.nonStockItems ?? [];
-  const gross =
-    stockItems.reduce(
-      (s, i) => s + parseFloat(String(i.selling_price)) * parseFloat(String(i.quantity)),
-      0,
-    ) +
-    nonStockItems.reduce(
-      (s, i) => s + parseFloat(String(i.selling_price)) * parseFloat(String(i.quantity)),
-      0,
-    );
-  const discount =
-    stockItems.reduce(
-      (s, i) => s + parseFloat(String(i.discount_per_unit ?? 0)) * parseFloat(String(i.quantity)),
-      0,
-    ) +
-    nonStockItems.reduce(
-      (s, i) => s + parseFloat(String(i.discount_per_unit ?? 0)) * parseFloat(String(i.quantity)),
-      0,
-    );
-  const total = gross - discount;
-
-  const rows = [
-    ...stockItems.map((item) => {
-      const name = itemName(item);
-      const basePrice = parseFloat(String(item.selling_price));
-      const disc = parseFloat(String(item.discount_per_unit ?? 0));
-      const unitPrice = basePrice - disc;
-      const qty = parseFloat(String(item.quantity));
-      const lineTotal = unitPrice * qty;
-      const discLine =
-        disc > 0
-          ? `<div style="font-size:9px;color:#888">Disc: -${fmt(disc)}/unit</div>`
-          : '';
-      return `<tr>
-        <td style="padding:3px 4px;vertical-align:top">
-          <div style="font-weight:600">${name}</div>
-          ${discLine}
-        </td>
-        <td style="padding:3px 4px;text-align:center;vertical-align:top">${qty}</td>
-        <td style="padding:3px 4px;text-align:right;vertical-align:top">${fmt(basePrice)}</td>
-        <td style="padding:3px 4px;text-align:right;vertical-align:top;font-weight:600">${fmt(lineTotal)}</td>
-      </tr>`;
-    }),
-    ...nonStockItems.map((item) => {
-      const name = item.unit ? `${item.name} (${item.unit})` : item.name;
-      const basePrice = parseFloat(String(item.selling_price));
-      const disc = parseFloat(String(item.discount_per_unit ?? 0));
-      const unitPrice = basePrice - disc;
-      const qty = parseFloat(String(item.quantity));
-      const lineTotal = unitPrice * qty;
-      const discLine =
-        disc > 0
-          ? `<div style="font-size:9px;color:#888">Disc: -${fmt(disc)}/unit</div>`
-          : `<div style="font-size:9px;color:#888">Non-stock item</div>`;
-      return `<tr>
-        <td style="padding:3px 4px;vertical-align:top">
-          <div style="font-weight:600">${name}</div>
-          ${discLine}
-        </td>
-        <td style="padding:3px 4px;text-align:center;vertical-align:top">${qty}</td>
-        <td style="padding:3px 4px;text-align:right;vertical-align:top">${fmt(basePrice)}</td>
-        <td style="padding:3px 4px;text-align:right;vertical-align:top;font-weight:600">${fmt(lineTotal)}</td>
-      </tr>`;
-    }),
-  ].join('');
-
-  const customerLine = sale.customer
-    ? `<div><b>Customer:</b> ${sale.customer.name}${sale.customer.phone ? ` &nbsp;|&nbsp; ${sale.customer.phone}` : ''}</div>`
-    : '<div><b>Customer:</b> Walk-in Customer</div>';
-
-  const html = `<!DOCTYPE html><html><head>
-    <meta charset="utf-8"/>
-    <title>Invoice ${sale.sales_no}</title>
-    <style>
-      *{box-sizing:border-box;margin:0;padding:0}
-      body{font-family:'Courier New',Courier,monospace;font-size:11px;width:300px;margin:0 auto;padding:14px 10px;color:#111}
-      .biz-name{text-align:center;font-size:16px;font-weight:900;letter-spacing:1px;margin-bottom:2px}
-      .biz-branch{text-align:center;font-size:11px;color:#444;margin-bottom:8px}
-      .title{text-align:center;font-size:13px;font-weight:700;letter-spacing:2px;border-top:1px solid #333;border-bottom:1px solid #333;padding:4px 0;margin:6px 0}
-      .meta{font-size:10px;margin-bottom:6px;line-height:1.6}
-      .divider{border-top:1px dashed #777;margin:6px 0}
-      table{width:100%;border-collapse:collapse;font-size:10px}
-      th{border-bottom:1px solid #333;padding:3px 4px;font-size:9px;text-transform:uppercase;letter-spacing:.5px}
-      th:first-child{text-align:left}
-      th:not(:first-child){text-align:right}
-      th:nth-child(2){text-align:center}
-      .totals-row{display:flex;justify-content:space-between;padding:2px 0;font-size:11px}
-      .totals-row.grand{font-size:13px;font-weight:900;border-top:1px solid #333;padding-top:5px;margin-top:3px}
-      .totals-row.disc{color:#c00}
-      .payment-badge{text-align:center;margin-top:6px;font-size:10px;border:1px solid #999;display:inline-block;padding:2px 8px;border-radius:3px}
-      .footer{margin-top:12px;text-align:center;font-size:10px;line-height:1.7}
-      .branding{margin-top:10px;text-align:center;font-size:8px;color:#aaa;letter-spacing:1px}
-      @media print{body{width:auto;padding:0}}
-    </style>
-  </head><body>
-    ${businessName ? `<div class="biz-name">${businessName}</div>` : ''}
-    ${branchName ? `<div class="biz-branch">${branchName}</div>` : ''}
-    <div class="title">TAX INVOICE</div>
-
-    <div class="meta">
-      <div><b>Invoice #:</b> ${sale.sales_no}</div>
-      <div><b>Date:</b> ${new Date(sale.sold_at).toLocaleString()}</div>
-      ${customerLine}
-      ${staffName ? `<div><b>Served by:</b> ${staffName}</div>` : ''}
-    </div>
-
-    <div class="divider"></div>
-
-    <table>
-      <thead><tr>
-        <th>Item</th>
-        <th style="text-align:center">Qty</th>
-        <th style="text-align:right">Price</th>
-        <th style="text-align:right">Total</th>
-      </tr></thead>
-      <tbody>${rows}</tbody>
-    </table>
-
-    <div class="divider"></div>
-
-    <div class="totals-row"><span>Subtotal</span><span>${fmt(gross)}</span></div>
-    ${
-      discount > 0
-        ? `<div class="totals-row disc"><span>Discount</span><span>- ${fmt(discount)}</span></div>`
-        : ''
-    }
-    <div class="totals-row grand"><span>TOTAL</span><span>${fmt(total)}</span></div>
-
-    ${
-      sale.payment_method
-        ? `<div style="text-align:right;margin-top:4px"><span class="payment-badge">${sale.payment_method.toUpperCase()}</span></div>`
-        : ''
-    }
-
-    <div class="divider"></div>
-    <div class="footer">
-      <div>Thank you for your purchase!</div>
-      <div>Please keep this receipt for your records.</div>
-    </div>
-    <div class="branding">powered by peek_erp</div>
-  </body></html>`;
-
-  const win = window.open('', '_blank', 'width=400,height=650');
-  if (!win) { toast.error('Please allow pop-ups for invoice printing'); return; }
-  win.document.write(html);
-  win.document.close();
-  win.focus();
-  setTimeout(() => { win.print(); win.close(); }, 300);
-}
-
 // ─── Sale Complete Modal ──────────────────────────────────────────────────────
 
 function SaleCompleteModal({
@@ -2012,7 +1842,7 @@ function CheckoutQueueTab() {
   const checkoutMutation = useCheckoutSale();
   const { socket } = useSocket();
   const qc = useQueryClient();
-  const pCtx = usePrintCtx();
+  const { ctx: pCtx } = usePrintContext();
   const [viewSale, setViewSale] = useState<Sale | null>(null);
 
   // Real-time WebSocket updates
@@ -2191,21 +2021,13 @@ export default function SalesPage() {
   const customerDisplayWindowRef = useRef<Window | null>(null);
   const customerDisplayAutoOpenedRef = useRef(false);
 
-  // Build print context once — available throughout the page
-  const printCtx: PrintContext = {
-    businessName: activeBusiness?.name,
-    branchName: activeBranch?.name,
-    staffName:
-      user?.firstName || user?.lastName
-        ? `${user?.firstName ?? ''} ${user?.lastName ?? ''}`.trim()
-        : undefined,
-  };
+  const { ctx: printCtx } = usePrintContext();
 
   // ── Post-sale success modal ────────────────────────────────────────────────
   const [completedSale, setCompletedSale] = useState<Sale | null>(null);
 
   // ── Tabs ───────────────────────────────────────────────────────────────────
-  const [tab, setTab] = useState<'billing' | 'history' | 'checkout'>('billing');
+  const [tab, setTab] = useState<'billing' | 'history' | 'checkout' | 'quotations'>('billing');
 
   // ── Customer ───────────────────────────────────────────────────────────────
   const [customer, setCustomer] = useState<Customer | 'walkin' | null>(null);
@@ -2224,6 +2046,10 @@ export default function SalesPage() {
 
   // ── Draft context (when editing an existing draft) ─────────────────────────
   const [draftUuid, setDraftUuid] = useState<string | null>(null);
+
+  // ── Quotation ──────────────────────────────────────────────────────────────
+  const [quotation, setQuotation] = useState<{ uuid: string; no: string } | null>(null); // the bill was made from it
+  const [quotationOpen, setQuotationOpen] = useState(false);
 
   // ── Loyalty redemption ─────────────────────────────────────────────────────
   const [redeemedPoints, setRedeemedPoints] = useState<number>(0);
@@ -2382,6 +2208,7 @@ export default function SalesPage() {
     setPayMode(null);
     setPayDetails({});
     setDraftUuid(null);
+    setQuotation(null);
     setRedeemedPoints(0);
     resetSuggestions();
   }, [resetSuggestions]);
@@ -2460,6 +2287,7 @@ export default function SalesPage() {
   // ── Load draft ─────────────────────────────────────────────────────────────
   const loadDraft = useCallback((sale: Sale) => {
     setDraftUuid(sale.uuid);
+    setQuotation(null);
     const stock = (sale.items ?? []).map((item) => ({
       stock_uuid: item.stock_uuid,
       product_uuid: item.product_uuid ?? '',
@@ -2489,6 +2317,41 @@ export default function SalesPage() {
     setTab('billing');
     toast.info(`Draft ${sale.sales_no} loaded`);
   }, []);
+
+  // ── Make a bill from a quotation: same items at the quoted prices ───────────
+  const loadQuotation = useCallback((q: Quotation) => {
+    clearBill();
+    const items = q.items ?? [];
+    setCart(
+      items.map((i): AnyCartItem => {
+        const line = {
+          quantity: Number(i.quantity),
+          selling_price: Number(i.selling_price),
+          discount_per_unit: Number(i.discount_per_unit),
+        };
+        return i.stock_uuid
+          ? {
+              ...line,
+              stock_uuid: i.stock_uuid,
+              product_uuid: i.product_uuid ?? '',
+              product_name: i.name,
+              product_sku: i.sku,
+              product_unit: i.unit,
+              min_price: Number(i.stock?.min_price ?? 0),
+              purchase_price: Number(i.stock?.purchase_price ?? 0),
+              expiry_date: i.stock?.expiry_date ?? null,
+              available_quantity: Number(i.stock?.available_quantity ?? 0),
+            }
+          : { ...line, kind: 'non_stock', temp_id: `ns_${i.uuid}`, name: i.name, unit: i.unit, cost_per_unit: Number(i.cost_per_unit ?? 0) };
+      }),
+    );
+    setCustomer((q.customer as Customer) ?? 'walkin');
+    setQuotation({ uuid: q.uuid, no: q.quotation_no });
+    setTab('billing');
+    const short = items.filter((i) => i.stock_uuid && Number(i.stock?.available_quantity ?? 0) < Number(i.quantity));
+    if (short.length) toast.warning(`Not enough in stock: ${short.map((i) => i.name).join(', ')}`);
+    else toast.info(`${q.quotation_no} is on the bill`);
+  }, [clearBill]);
 
   // ── Validation ─────────────────────────────────────────────────────────────
   function validate(): boolean {
@@ -2574,6 +2437,7 @@ export default function SalesPage() {
           items: buildItems(),
           non_stock_items: buildNonStockItems(),
           redeemed_points: redeemedPoints > 0 ? redeemedPoints : undefined,
+          quotation_uuid: quotation?.uuid,
           ...paymentPayload,
         });
       }
@@ -2614,11 +2478,12 @@ export default function SalesPage() {
           {[
             { key: 'billing', label: 'Billing', icon: ShoppingCart },
             { key: 'checkout', label: 'Checkout', icon: ClipboardCheck },
+            { key: 'quotations', label: 'Quotations', icon: FileText },
             { key: 'history', label: 'History', icon: History },
           ].map(({ key, label, icon: Icon }) => (
             <button
               key={key}
-              onClick={() => setTab(key as 'billing' | 'history' | 'checkout')}
+              onClick={() => setTab(key as typeof tab)}
               className={cn(
                 'flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all',
                 tab === key ? 'bg-primary text-primary-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground',
@@ -2685,6 +2550,12 @@ export default function SalesPage() {
                     <span className="text-[11px] font-black uppercase tracking-widest text-blue-700 dark:text-blue-400">
                       Customer {!customer || customer === 'walkin' ? <span className="font-normal text-blue-500/70 normal-case tracking-normal">— optional</span> : ''}
                     </span>
+                    {quotation && (
+                      <span className="ml-auto flex items-center gap-1 px-2 py-0.5 rounded-full bg-primary/10 text-primary text-[10px] font-bold">
+                        <FileText className="w-3 h-3" /> {quotation.no}
+                        <button onClick={clearBill} aria-label="Remove the quotation from the bill" className="ml-1 font-black">✕</button>
+                      </span>
+                    )}
                     {draftUuid && (
                       <span className="ml-auto flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-900/40 border border-amber-300/60 text-amber-700 dark:text-amber-400 text-[10px] font-bold">
                         <Clock className="w-3 h-3" /> Draft
@@ -2868,7 +2739,7 @@ export default function SalesPage() {
                     </div>
                     {cart.length > 0 && (
                       <button
-                        onClick={() => { setCart([]); resetSuggestions(); }}
+                        onClick={() => { setCart([]); setQuotation(null); resetSuggestions(); }}
                         className="flex items-center gap-1 text-[10px] text-muted-foreground/60 hover:text-destructive transition-colors"
                       >
                         <Trash2 className="w-3 h-3" /> Clear
@@ -3024,6 +2895,14 @@ export default function SalesPage() {
                     {total > 0 && <span className="text-[11px] opacity-70 font-normal ml-1 tabular-nums">{fmt(total)}</span>}
                   </button>
 
+                  <div className="grid grid-cols-2 gap-2">
+                  <button
+                    onClick={() => setQuotationOpen(true)}
+                    disabled={isBusy || cart.length === 0}
+                    className="w-full flex items-center justify-center gap-2 h-9 rounded-xl border border-border bg-background hover:bg-muted/60 text-sm font-semibold text-muted-foreground hover:text-foreground transition-all disabled:opacity-40 disabled:cursor-not-allowed"
+                  >
+                    <FileText className="w-3.5 h-3.5" /> Quotation
+                  </button>
                   <button
                     onClick={handleSaveDraft}
                     disabled={isBusy || cart.length === 0}
@@ -3031,6 +2910,7 @@ export default function SalesPage() {
                   >
                     <Save className="w-3.5 h-3.5" /> Save as Draft
                   </button>
+                  </div>
                 </div>
               </div>
             </motion.div>
@@ -3040,6 +2920,13 @@ export default function SalesPage() {
               style={{ height: 'calc(100vh - 57px)' }}
             >
               <CheckoutQueueTab />
+            </motion.div>
+          ) : tab === 'quotations' ? (
+            <motion.div key="quotations" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+              className="overflow-y-auto p-4 md:p-6"
+              style={{ height: 'calc(100vh - 57px)' }}
+            >
+              <QuotationsTab onMakeBill={loadQuotation} />
             </motion.div>
           ) : (
             <motion.div key="history" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
@@ -3053,6 +2940,16 @@ export default function SalesPage() {
           )}
         </AnimatePresence>
       </div>
+
+      {quotationOpen && (
+        <QuotationDialog
+          cart={cart}
+          customer={customer && customer !== 'walkin' ? customer : null}
+          total={fmt(gross - totalDiscount)}
+          onClose={() => setQuotationOpen(false)}
+          onSaved={() => { setQuotationOpen(false); clearBill(); }}
+        />
+      )}
 
       {/* ── Post-sale complete modal ────────────────────────────────────────── */}
       <AnimatePresence>

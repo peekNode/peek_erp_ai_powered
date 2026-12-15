@@ -11,6 +11,8 @@ export interface SettingValidationRules {
   maxLength?: number;
   options?:   string[];
   pattern?:   string;
+  /** "signature": drawn or uploaded picture */
+  format?:    string;
 }
 
 export interface SettingDefinition {

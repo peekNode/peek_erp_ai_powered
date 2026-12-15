@@ -32,6 +32,59 @@ export interface InstallmentPayment {
   paid_amount?: number | null;
   payment_method?: string | null;
   transaction_ref?: string | null;
+  /** Only on instalments that are still open, calculated for today */
+  when?: 'arrears' | 'this_month' | 'later';
+  overdue_days?: number;
+  left?: number;
+  interest_due?: number;
+  tax_due?: number;
+}
+
+/** What the customer owes today. */
+export interface ContractDue {
+  arrears_count: number;
+  overdue_days: number;
+  arrears: number;
+  interest: number;
+  tax: number;
+  this_month: number;
+  due_now: number;
+  total_left: number;
+}
+
+/** How one payment is divided over the instalments. */
+export interface PaymentLine {
+  uuid: string;
+  number: number;
+  due_date: string;
+  when: 'arrears' | 'this_month' | 'later';
+  tax: number;
+  interest: number;
+  principal: number;
+  still_open: number;
+}
+
+export interface PaymentPreview {
+  lines: PaymentLine[];
+  principal: number;
+  interest: number;
+  tax: number;
+  advance: number;
+  balance_after: number;
+}
+
+export interface InstallmentReceipt {
+  uuid: string;
+  receipt_code: string;
+  amount: number;
+  principal_amount: number;
+  interest_amount: number;
+  tax_amount: number;
+  advance_amount: number;
+  balance_after: number;
+  payment_method: string;
+  lines: PaymentLine[];
+  received_at: string;
 }
 
 export interface InstallmentContract {
@@ -58,6 +111,10 @@ export interface InstallmentContract {
   customer?: Customer | null;
   product?: { uuid: string; name: string; sku?: string; unit?: string } | null;
   payments?: InstallmentPayment[];
+  /** Only for active contracts */
+  due?: ContractDue;
+  receipts?: InstallmentReceipt[];
+  arrears_rules?: { monthlyRate: number; taxRate: number; freeDays: number };
   plan?: { uuid: string; plan_code: string } | null;
 }
 
@@ -100,5 +157,5 @@ export interface CalculateResult {
 export interface RecordPaymentPayload {
   payment_method: 'cash' | 'bank';
   bank_uuid?: string | null;
-  paid_amount?: number;
+  paid_amount: number;
 }

@@ -62,7 +62,40 @@ const passwordResetRateLimit = rateLimit({
   },
 });
 
+/**
+ * Public website forms: 5 requests per hour from one address, and 100 per hour in total because
+ * the address in x-forwarded-for can be made up.
+ */
+const contactMessage = {
+  success: false,
+  error_code: 'RATE_LIMIT_EXCEEDED',
+  message: 'Too many requests. Please try again in an hour.',
+};
+const contactRateLimit = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  max: 5,
+  keyGenerator: (req) => {
+    const forwarded = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim();
+    return `contact:${ipKeyGenerator(forwarded || req.ip || '')}`;
+  },
+  standardHeaders: true,
+  legacyHeaders: false,
+  ...VALIDATE_OPTIONS,
+  message: contactMessage,
+});
+const contactTotalLimit = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  max: 100,
+  keyGenerator: () => 'contact',
+  standardHeaders: false,
+  legacyHeaders: false,
+  ...VALIDATE_OPTIONS,
+  message: contactMessage,
+});
+
 module.exports = {
+  contactRateLimit,
+  contactTotalLimit,
   loginRateLimit,
   otpRateLimit,
   passwordResetRateLimit,

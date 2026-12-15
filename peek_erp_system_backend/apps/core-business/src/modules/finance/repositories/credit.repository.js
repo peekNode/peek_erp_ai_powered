@@ -1,6 +1,6 @@
 const { branchScopeWhere } = require('../../../utils/requestContext');
 const { Credit, CreditPayment, sequelize } = require('../../../models');
-const { Op } = require('sequelize');
+const { Op, literal } = require('sequelize');
 
 class CreditRepository {
   async create(payload, transaction) {
@@ -86,7 +86,12 @@ class CreditRepository {
       include: [{ model: CreditPayment, as: 'payments', required: false }],
       limit,
       offset,
-      order: [['created_at', 'DESC']],
+      // what is still open comes first, the earliest due date on top; then the settled ones
+      order: [
+        [literal(`CASE WHEN "Credit"."status" = 'settled' THEN 1 ELSE 0 END`), 'ASC'],
+        [literal(`CASE WHEN "Credit"."status" <> 'settled' THEN "Credit"."due_date" END`), 'ASC'],
+        ['created_at', 'DESC'],
+      ],
       distinct: true,
     });
   }

@@ -28,22 +28,18 @@ class InstallmentPaymentRepository {
     });
   }
 
-  async findPendingByContract(contractUuid) {
+  /** Every instalment that is not paid in full, locked, oldest first. */
+  async findOpenByContractLock(contractUuid, transaction) {
     return await InstallmentPayment.findAll({
-      where: { contract_uuid: contractUuid, status: 'pending' },
+      where: { contract_uuid: contractUuid, status: ['pending', 'overdue'] },
       order: [['payment_number', 'ASC']],
+      lock: transaction.LOCK.UPDATE,
+      transaction,
     });
   }
 
   async update(uuid, payload, transaction) {
     return await InstallmentPayment.update(payload, { where: { uuid }, transaction });
-  }
-
-  async countPendingByContract(contractUuid, transaction) {
-    return await InstallmentPayment.count({
-      where: { contract_uuid: contractUuid, status: ['pending', 'overdue'] },
-      transaction,
-    });
   }
 
   async markOverdue(businessId, today) {

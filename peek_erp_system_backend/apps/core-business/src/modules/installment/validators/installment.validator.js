@@ -19,7 +19,11 @@ const recordPaymentSchema = Joi.object({
       then: Joi.required(),
       otherwise: Joi.optional().allow(null),
     }),
-  paid_amount: Joi.number().positive().optional(),
+  paid_amount: Joi.number().positive().precision(2).optional(),
+});
+
+const previewPaymentSchema = Joi.object({
+  amount: Joi.number().positive().precision(2).required(),
 });
 
 const calculateSchema = Joi.object({
@@ -37,4 +41,4 @@ const queryContractsSchema = Joi.object({
   search: Joi.string().trim().max(100).allow('').optional(),
 });
 
-module.exports = { upsertPlanSchema, recordPaymentSchema, calculateSchema, queryContractsSchema };
+module.exports = { upsertPlanSchema, recordPaymentSchema, previewPaymentSchema, calculateSchema, queryContractsSchema };

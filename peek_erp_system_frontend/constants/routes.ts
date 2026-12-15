@@ -19,6 +19,7 @@ export const ROUTES = {
     PERMISSIONS: '/permissions',
     SETTINGS: '/settings',
     SUBSCRIPTIONS: '/subscriptions',
+    REQUESTS: '/requests',
   },
   BUSINESS: {
     PRODUCTS: '/products',
@@ -108,8 +109,7 @@ export const API_ROUTES = {
     INSTALLMENT_CONTRACTS: '/installments/contracts',
     INSTALLMENT_CONTRACT_BY_UUID: (uuid: string) => `/installments/contracts/${uuid}`,
     INSTALLMENT_CONTRACT_STATUS: (uuid: string) => `/installments/contracts/${uuid}/status`,
-    INSTALLMENT_RECORD_PAYMENT: (contractUuid: string, paymentUuid: string) =>
-      `/installments/contracts/${contractUuid}/payments/${paymentUuid}/record`,
+    INSTALLMENT_PAYMENTS: (contractUuid: string) => `/installments/contracts/${contractUuid}/payments`,
     CUSTOMERS: '/customers',
     CUSTOMER_BY_UUID: (uuid: string) => `/customers/${uuid}`,
     SUPPLIERS: '/suppliers',

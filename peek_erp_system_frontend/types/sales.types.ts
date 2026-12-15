@@ -112,6 +112,7 @@ export interface CreateSalePayload {
   issued_date?: string | null;
   cheque_due_date?: string | null;
   redeemed_points?: number;
+  quotation_uuid?: string;
   sold_at?: string;
   items: CreateSaleItemPayload[];
   non_stock_items?: CreateNonStockSaleItemPayload[];

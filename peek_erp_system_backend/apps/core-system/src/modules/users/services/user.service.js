@@ -96,7 +96,7 @@ class UserService {
         targetRolesToNotify = ['Admin', 'Super Admin', 'Owner'];
 
       if (targetRolesToNotify.length > 0) {
-        NotificationClient.sendToRoles(targetRolesToNotify, {
+        const notification = {
           title: 'Role Created',
           message: `${newUser.first_name || ''} ${newUser.last_name || ''} is created by ${actorName} as username ${newUser.username}`,
           channels: ['push'],
@@ -105,7 +105,8 @@ class UserService {
             role: roleName,
             user_uuid: newUser.uuid,
           },
-        });
+        };
+        NotificationClient.sendToRoles(targetRolesToNotify, notification, newUser.business_uuid);
       }
     }
 

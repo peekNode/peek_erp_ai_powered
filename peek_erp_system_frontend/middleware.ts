@@ -16,6 +16,10 @@ export function middleware(request: NextRequest) {
   const isTokenAuthRoute =
     pathname.startsWith('/customer-display') || pathname.startsWith('/cs/static');
 
+  // 0. Visitors see the public page at the main address; people who are logged in see their dashboard
+  if (pathname === '/' && !token) return NextResponse.rewrite(new URL('/welcome', request.url));
+  if (pathname === '/welcome') return NextResponse.redirect(new URL('/', request.url));
+
   // 1. If trying to access dashboard/authenticated routes without a token
   if (!token && !isPublicRoute && !isTokenAuthRoute && !pathname.startsWith('/api')) {
     const loginUrl = new URL('/login', request.url);

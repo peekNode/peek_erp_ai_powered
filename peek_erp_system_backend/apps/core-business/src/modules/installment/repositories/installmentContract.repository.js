@@ -6,7 +6,7 @@ const {
   Customer,
   Product,
 } = require('../../../models');
-const { Op } = require('sequelize');
+const { Op, literal } = require('sequelize');
 
 const CONTRACT_INCLUDE = [
   {
@@ -90,14 +90,21 @@ class InstallmentContractRepository {
         {
           model: InstallmentPayment,
           as: 'payments',
-          attributes: ['uuid', 'payment_number', 'due_date', 'amount', 'status', 'paid_at'],
+          attributes: [
+            'uuid', 'payment_number', 'due_date', 'amount', 'status', 'paid_at', 'paid_amount', 'interest_upto',
+            'arrears_interest', 'arrears_interest_paid', 'arrears_tax', 'arrears_tax_paid',
+          ],
           separate: true, // keeps limit/offset on contracts while filtering on joined names
         },
       ],
       subQuery: false,
       limit,
       offset,
-      order: [['created_at', 'DESC']],
+      // running contracts first
+      order: [
+        [literal(`CASE WHEN "InstallmentContract"."status" = 'active' THEN 0 ELSE 1 END`), 'ASC'],
+        ['created_at', 'DESC'],
+      ],
     });
   }
 
@@ -105,9 +112,9 @@ class InstallmentContractRepository {
     return await InstallmentContract.update({ status }, { where: { uuid }, transaction });
   }
 
-  async incrementPaidInstallments(uuid, transaction) {
+  async incrementPaidInstallments(uuid, by, transaction) {
     return await InstallmentContract.increment('paid_installments', {
-      by: 1,
+      by,
       where: { uuid },
       transaction,
     });

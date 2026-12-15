@@ -1,6 +1,9 @@
 @import url('https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Sans:ital,opsz,wght@0,9..40,300..700;1,9..40,300..700&family=JetBrains+Mono:wght@400;500&display=swap');
 @import "tailwindcss";
 
+/* dark: follows the theme chosen in the app, not the one of the computer */
+@custom-variant dark (&:where(.dark, .dark *, .contrast, .contrast *));
+
 @theme {
   --color-border: hsl(var(--border));
   --color-input: hsl(var(--input));

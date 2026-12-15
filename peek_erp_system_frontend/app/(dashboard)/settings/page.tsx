@@ -1,5 +1,6 @@
 "use client";
 
+import { SignatureInput } from "./SignatureInput";
 import { useState, useMemo, useCallback, useEffect } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
@@ -1752,11 +1753,11 @@ export default function SettingsPage() {
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1 font-mono text-[12px]">
                   <div>
                     <span className="text-muted-foreground">From </span>
-                    <span className="break-all">{entry.old_value ?? "—"}</span>
+                    <span className="break-all">{entry.old_value?.startsWith("data:image") ? "Picture" : (entry.old_value ?? "—")}</span>
                   </div>
                   <div>
                     <span className="text-muted-foreground">To </span>
-                    <span className="break-all">{entry.new_value ?? "—"}</span>
+                    <span className="break-all">{entry.new_value?.startsWith("data:image") ? "Picture" : (entry.new_value ?? "—")}</span>
                   </div>
                 </div>
               </div>
@@ -2009,7 +2010,7 @@ function SettingRow({
           <code className="text-[11px] text-muted-foreground/60 font-mono">
             {definition.key}
           </code>
-          {definition.default_value !== null && !isDirty && (
+          {!!definition.default_value && !isDirty && (
             <span className="text-[11px] text-muted-foreground/50">
               · default: {definition.is_secret ? "••••••" : String(definition.default_value)}
             </span>
@@ -2021,8 +2022,10 @@ function SettingRow({
       <div className="flex items-center gap-2 sm:min-w-[280px]">
         {!canEdit ? (
           <div className="flex-1 px-3 py-1.5 text-sm text-muted-foreground bg-muted/40 rounded-lg border border-border italic">
-            {definition.is_secret ? "••••••••" : (value || "—")}
+            {definition.is_secret ? "••••••••" : definition.validation_rules?.format === "signature" ? (value ? "Signature saved" : "—") : (value || "—")}
           </div>
+        ) : definition.validation_rules?.format === "signature" ? (
+          <SignatureInput value={value} onChange={setValue} />
         ) : (
           <SettingInput
             dataType={definition.data_type}

@@ -47,7 +47,23 @@ InstallmentPayment.init(
     paid_amount: {
       type: DataTypes.DECIMAL(15, 2),
       allowNull: true,
+      comment: 'Paid so far for the instalment itself, without arrears interest and tax',
     },
+    arrears_interest: {
+      type: DataTypes.DECIMAL(15, 2),
+      allowNull: false,
+      defaultValue: 0,
+      comment: 'Arrears interest charged up to interest_upto',
+    },
+    arrears_interest_paid: { type: DataTypes.DECIMAL(15, 2), allowNull: false, defaultValue: 0 },
+    arrears_tax: {
+      type: DataTypes.DECIMAL(15, 2),
+      allowNull: false,
+      defaultValue: 0,
+      comment: 'Special tax charged on the arrears interest',
+    },
+    arrears_tax_paid: { type: DataTypes.DECIMAL(15, 2), allowNull: false, defaultValue: 0 },
+    interest_upto: { type: DataTypes.DATEONLY, allowNull: true },
     payment_method: {
       type: DataTypes.STRING(20),
       allowNull: true,

@@ -5,7 +5,7 @@ assistant, *Peek Intelligence*, answers questions and prepares orders in English
 
 **Contents:** [Architecture](#architecture) · [Microservices](#microservices) · [Databases](#databases) ·
 [Technologies](#technologies-and-where-they-are-used) · [Folders](#folders) · [Install](#install) ·
-[Configure](#configure) · [Demo data](#demo-data-seeding) · [Logins](#default-logins) ·
+[Configure](#configure) · [Settings](#settings-worth-knowing) · [Demo data](#demo-data-seeding) · [Logins](#default-logins) ·
 [Daily use](#daily-use) · [Problems](#if-something-does-not-work) · [More documentation](#more-documentation)
 
 ## Architecture
@@ -60,8 +60,8 @@ One PostgreSQL server with three databases. They are created and updated automat
 
 | Database | Service | Tables | Content |
 |---|---|---|---|
-| `peek_erp_core_system` | core-system | 26 | businesses, branches, users, roles, settings, subscriptions |
-| `peek_erp_core_business` | core-business | 34 + 13 for AI | products, stock, sales, purchases, customers, money; AI tables in the schema `ai` |
+| `peek_erp_core_system` | core-system | 27 | businesses, branches, users, roles, settings, subscriptions |
+| `peek_erp_core_business` | core-business | 37 + 13 for AI | products, stock, sales, purchases, customers, money; AI tables in the schema `ai` |
 | `peek_erp_notification` | notification | 5 | events, templates, messages |
 
 Bill and document numbers (`SAL-0001`, `PO-0001`) count separately for each business and have no highest number: after
@@ -152,7 +152,7 @@ docker compose logs -f api-gateway
 
 **4. Load the demo data** (recommended, the app is empty otherwise): see [Demo data](#demo-data-seeding)
 
-**5. Open http://localhost:3000** and sign in with one of the [default logins](#default-logins).
+**5. Open http://localhost:3000.** Visitors see the public page there; *Login* takes you to the [default logins](#default-logins).
 
 ## Configure
 
@@ -207,6 +207,18 @@ docker compose down -v
 docker compose up -d
 ```
 
+## Settings worth knowing
+
+Under *Settings*, for each business or branch:
+
+| Area | What you choose |
+|---|---|
+| **Printing** | bills on 80 mm rolls or A4, quotations on A4 or 80 mm, how long a quotation is valid, its terms, and the authorised person with a drawn or uploaded signature |
+| **Installment** | arrears interest per month (starts at 3 %), special tax on that interest (18 %) and free days (0). **Check these with your own rules before real use** |
+| **AI Assistant** | which AI service answers |
+
+Arrears interest = unpaid part × monthly rate ÷ 30 × days late. There is no interest on interest.
+
 ## Default logins
 
 Sign in at http://localhost:3000. The password of all demo users is **`Demo@12345`**.
@@ -220,7 +232,7 @@ Sign in at http://localhost:3000. The password of all demo users is **`Demo@1234
 | `colombo.cashier1@harvestlane.demo` | Cashier | the till; also `colombo.cashier2@` to `6@`, `negombo.cashier1@` to `4@`, `galle.cashier1@` to `3@` |
 | `stock@harvestlane.demo` | Stock keeper | stock and purchases |
 | `accounts@harvestlane.demo` | Accountant | finance and reports |
-| `platform@harvestlane.demo` | Super admin | all businesses, users and subscriptions, but no sales |
+| `platform@harvestlane.demo` | Super admin | all businesses, users, subscriptions and the requests from the public page, but no sales |
 
 **Client demo:** `owner@peekmart.demo`; the others are in [docs/client-demo.md](docs/client-demo.md).
 

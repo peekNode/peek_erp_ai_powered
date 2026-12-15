@@ -45,7 +45,7 @@ async function load(dir, reset) {
     child.once('close', next);
   });
   await write('BEGIN;\n');
-  if (reset) await write(`TRUNCATE ${Object.keys(TABLES).join(', ')}, daily_analytics, number_counters CASCADE;\n`);
+  if (reset) await write(`TRUNCATE ${Object.keys(TABLES).join(', ')}, installment_receipts, quotations, quotation_items, daily_analytics, number_counters CASCADE;\n`);
   for (const [table, cols] of Object.entries(TABLES)) {
     await write(`COPY ${table} (${cols.split(' ').join(', ')}) FROM STDIN;\n`);
     for await (const chunk of fs.createReadStream(path.join(dir, `${table}.copy`), { highWaterMark: 1 << 20 })) await write(chunk);
@@ -98,6 +98,9 @@ const CHECKS = {
      WHERE c.status <> CASE WHEN COALESCE(p.p, 0) = 0 THEN 'active' WHEN p.p < c.amount THEN 'partially_paid' WHEN p.p = c.amount THEN 'settled' ELSE 'overpaid' END`,
   'loyalty balances match their history': `SELECT count(*) FROM loyalty_points l LEFT JOIN (SELECT loyalty_uuid, SUM(CASE WHEN transaction_type = 'earn' THEN points ELSE -points END) p FROM loyalty_points_history GROUP BY 1) h ON h.loyalty_uuid = l.uuid WHERE l.points_balance <> COALESCE(h.p, 0) OR l.points_balance < 0`,
   'installments paid match contracts': `SELECT count(*) FROM installment_contracts c WHERE paid_installments <> (SELECT count(*) FROM installment_payments p WHERE p.contract_uuid = c.uuid AND p.status = 'paid')`,
+  'installment receipts match the instalments': `SELECT count(*) FROM (SELECT contract_uuid, SUM(paid_amount) p, SUM(arrears_interest_paid) i, SUM(arrears_tax_paid) t FROM installment_payments GROUP BY 1) x
+     JOIN (SELECT contract_uuid, SUM(amount) a, SUM(principal_amount) p, SUM(interest_amount) i, SUM(tax_amount) t FROM installment_receipts GROUP BY 1) r USING (contract_uuid)
+     WHERE r.a <> r.p + r.i + r.t OR r.i <> x.i OR r.t <> x.t OR r.p > x.p`,
   'returned quantity never exceeds the bill': `SELECT count(*) FROM sales_returns r JOIN sales_return_items ri ON ri.sales_return_id = r.uuid JOIN sales_items si ON si.sales_uuid = r.sales_id AND si.stock_uuid = ri.stock_uuid WHERE ri.quantity > si.quantity`,
   'nothing is dated in the future': `SELECT (SELECT count(*) FROM sales WHERE sold_at > now()) + (SELECT count(*) FROM cash_transactions WHERE created_at > now()) + (SELECT count(*) FROM bank_transactions WHERE created_at > now()) + (SELECT count(*) FROM stock_movements WHERE created_at > now()) + (SELECT count(*) FROM sales_returns WHERE created_at > now())`,
   'daily analytics match the bills': `SELECT count(*) FROM daily_analytics a JOIN (SELECT branch_id, (sold_at AT TIME ZONE 'UTC')::date d, SUM(total_amount) t FROM sales WHERE status = 'completed' GROUP BY 1, 2) s ON s.branch_id = a.branch_id AND s.d = a.analytics_date WHERE abs(a.total_sales_amount - s.t) > 0.01`,

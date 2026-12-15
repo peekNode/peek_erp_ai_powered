@@ -3,7 +3,7 @@
 
 Who may use the app and how it is set up: businesses, branches, users, roles, settings and the subscription. Owned by the `core-system` service.
 
-Database `peek_erp_core_system`, schema `public`, 26 tables. [Back to the overview](README.md)
+Database `peek_erp_core_system`, schema `public`, 27 tables. [Back to the overview](README.md)
 
 - **→** link enforced by the database (solid line) · **⇢** link kept correct by the app only (dashed line)
 - Diagrams show keys and main columns; the tables below them show everything.
@@ -14,6 +14,7 @@ Database `peek_erp_core_system`, schema `public`, 26 tables. [Back to the overvi
 | [Roles and permissions](#roles-and-permissions) | [roles](#roles), [permissions](#permissions), [role_permissions](#role_permissions), [user_roles](#user_roles), [permission_groups](#permission_groups), [group_permissions](#group_permissions), [role_groups](#role_groups), [roles_hierarchy](#roles_hierarchy) |
 | [Settings](#settings) | [settings_category](#settings_category), [settings](#settings), [business_setting](#business_setting), [branch_setting](#branch_setting), [user_setting](#user_setting), [setting_audit_log](#setting_audit_log) |
 | [Subscription and payments](#subscription-and-payments) | [subscription_plan](#subscription_plan), [subscription](#subscription), [payment](#payment), [card](#card) |
+| [Public website](#public-website) | [contact_requests](#contact_requests) |
 | [Technical](#technical) | [SequelizeMeta](#sequelizemeta) |
 
 ## Businesses, branches and users
@@ -180,7 +181,7 @@ Login secrets and lockout of one user. Never shown in the app.
 
 Standard columns: `created_by`, `updated_by`, `deleted_by`, `created_at`, `updated_at`, `deleted_at`
 
-Indexes: `(failed_login_count)` · `(lockout_until)` · `(password_change_required)` · `(two_factor_enabled)` · `(user_uuid)` · unique `(user_uuid)`
+Indexes: `(failed_login_count)` · `(lockout_until)` · `(password_change_required)` · `(two_factor_enabled)` · unique `(user_uuid)` · `(user_uuid)`
 
 #### tokens
 
@@ -204,7 +205,7 @@ Login sessions and API keys. Only a hash of the token is stored.
 
 Standard columns: `created_by`, `updated_by`, `deleted_by`, `created_at`, `updated_at`, `deleted_at`
 
-Indexes: `(expires_at)` · `(revoked_at)` · unique `(token_id)` · `(token_id)` · `(token_type)` · `(user_id)` · `(user_id, token_type, revoked_at, expires_at)`
+Indexes: `(expires_at)` · `(revoked_at)` · `(token_id)` · unique `(token_id)` · `(token_type)` · `(user_id)` · `(user_id, token_type, revoked_at, expires_at)`
 
 #### branch_customer_display
 
@@ -384,7 +385,7 @@ A named bundle of permissions, to give several at once.
 
 Standard columns: `created_at`, `updated_at`, `deleted_at`
 
-Indexes: unique `(name)` · `(name)`
+Indexes: `(name)` · unique `(name)`
 
 #### group_permissions
 
@@ -398,7 +399,7 @@ Permissions in a bundle.
 
 Standard columns: `created_at`, `updated_at`, `deleted_at`
 
-Indexes: `(group_uuid)` · `(group_uuid, permission_uuid)` · unique `(group_uuid, permission_uuid)` · `(permission_uuid)`
+Indexes: `(group_uuid)` · unique `(group_uuid, permission_uuid)` · `(group_uuid, permission_uuid)` · `(permission_uuid)`
 
 #### role_groups
 
@@ -412,7 +413,7 @@ Bundles given to a role.
 
 Standard columns: `created_at`, `updated_at`, `deleted_at`
 
-Indexes: `(group_uuid)` · `(role_uuid)` · `(role_uuid, group_uuid)` · unique `(role_uuid, group_uuid)`
+Indexes: `(group_uuid)` · `(role_uuid)` · unique `(role_uuid, group_uuid)` · `(role_uuid, group_uuid)`
 
 #### roles_hierarchy
 
@@ -509,7 +510,7 @@ Groups of settings, such as Sales or AI Assistant.
 
 Standard columns: `created_by`, `updated_by`, `deleted_by`, `created_at`, `updated_at`, `deleted_at`
 
-Indexes: `(created_by)` · `(name)` · unique `(name)`
+Indexes: `(created_by)` · unique `(name)` · `(name)`
 
 #### settings
 
@@ -548,7 +549,7 @@ Value chosen by a business.
 
 Standard columns: `updated_by`, `created_at`, `updated_at`, `deleted_at`
 
-Indexes: `(business_id, setting_id)` · unique `(business_id, setting_id)` · `(updated_by)`
+Indexes: unique `(business_id, setting_id)` · `(business_id, setting_id)` · `(updated_by)`
 
 #### branch_setting
 
@@ -565,7 +566,7 @@ Value chosen for a branch.
 
 Standard columns: `updated_by`, `created_at`, `updated_at`, `deleted_at`
 
-Indexes: `(branch_uuid, setting_uuid)` · unique `(branch_uuid, setting_uuid)` · `(business_uuid)` · `(updated_by)`
+Indexes: unique `(branch_uuid, setting_uuid)` · `(branch_uuid, setting_uuid)` · `(business_uuid)` · `(updated_by)`
 
 #### user_setting
 
@@ -770,6 +771,43 @@ Saved cards. Only the last four digits and a token of the payment service.
 Standard columns: `created_by`, `updated_by`, `deleted_by`, `created_at`, `updated_at`, `deleted_at`
 
 Indexes: `(brand)` · `(business_id)` · `(business_id, is_active)` · `(business_id, is_default)` · `(expiry_year, expiry_month)` · `(payment_provider)`
+
+## Public website
+
+```mermaid
+erDiagram
+  contact_requests {
+    uuid uuid PK
+    varchar request_type
+    varchar name
+    varchar business_type
+    varchar status
+  }
+```
+
+#### contact_requests
+
+People who asked for a demo or for the application on the public page. Only platform staff see them.
+
+| Column | Type | Required | Key / link | Meaning |
+|---|---|---|---|---|
+| `uuid` | uuid | yes | **PK** | Unique id |
+| `request_type` | varchar(20) | yes |  | `demo` or `application` |
+| `name` | varchar(100) | yes |  | Name |
+| `business_name` | varchar(150) | yes |  | Their business |
+| `email` | varchar(150) | yes |  | Email address |
+| `phone` | varchar(25) | yes |  | Phone number |
+| `business_type` | varchar(60) |  |  | Kind of business |
+| `branch_count` | integer |  |  | Number of branches |
+| `message` | varchar(1000) |  |  | What they wrote |
+| `status` | varchar(20) | yes |  | `new`, `contacted` or `closed` |
+| `note` | varchar(500) |  |  | Note of our staff |
+| `handled_by` | uuid |  |  | Who changed it last |
+| `handled_at` | timestamptz |  |  | When |
+
+Standard columns: `created_at`, `updated_at`
+
+Indexes: `(status, created_at)`
 
 ## Technical
 

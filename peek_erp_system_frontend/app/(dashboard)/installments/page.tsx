@@ -5,20 +5,20 @@ import { useDebouncedValue } from '@/hooks/useDebouncedValue';
 import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
-  CreditCard, Search, RefreshCcw, ChevronDown, ChevronRight,
+  CreditCard, Search, RefreshCcw, ChevronRight,
   CheckCircle2, AlertTriangle, XCircle, Clock, Banknote,
-  Building2, User, Package, CalendarDays, Loader2, X, Check,
+  User, Package, Loader2, X, Printer,
 } from 'lucide-react';
 import { cn } from '@/utils/cn';
-import { toast } from 'sonner';
 import { useBusinessStore } from '@/store/business.store';
 import {
   useInstallmentContracts,
   useInstallmentContract,
   useUpdateContractStatus,
-  useRecordInstallmentPayment,
 } from '@/hooks/useInstallments';
-import type { InstallmentContract, InstallmentPayment } from '@/types/installment.types';
+import { usePrintContext } from '@/hooks/usePrintContext';
+import { printInstallmentReceipt } from '@/utils/printDocument';
+import { PaymentModal } from './PaymentModal';
 
 const fmt = (n: number) =>
   new Intl.NumberFormat('en', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n ?? 0);
@@ -31,6 +31,7 @@ function StatusBadge({ status }: { status: string }) {
     cancelled: { cls: 'bg-slate-100 text-slate-600 border-slate-200 dark:bg-slate-800/40 dark:text-slate-400', label: 'Cancelled', icon: XCircle },
     pending:   { cls: 'bg-amber-100 text-amber-700 border-amber-200 dark:bg-amber-950/40 dark:text-amber-400', label: 'Pending', icon: Clock },
     paid:      { cls: 'bg-emerald-100 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-400', label: 'Paid', icon: CheckCircle2 },
+    partial:   { cls: 'bg-blue-100 text-blue-700 border-blue-200 dark:bg-blue-950/40 dark:text-blue-400', label: 'Partly paid', icon: Clock },
     overdue:   { cls: 'bg-red-100 text-red-700 border-red-200 dark:bg-red-950/40 dark:text-red-400', label: 'Overdue', icon: AlertTriangle },
   };
   const { cls, label, icon: Icon } = map[status] ?? map.active;
@@ -41,102 +42,13 @@ function StatusBadge({ status }: { status: string }) {
   );
 }
 
-// ── Record Payment Modal ───────────────────────────────────────────────────────
-
-function RecordPaymentModal({
-  contract,
-  payment,
-  onClose,
-}: {
-  contract: InstallmentContract;
-  payment: InstallmentPayment;
-  onClose: () => void;
-}) {
-  const [method, setMethod] = useState<'cash' | 'bank'>('cash');
-  const [bankUuid, setBankUuid] = useState('');
-  const recordPayment = useRecordInstallmentPayment();
-
-  async function handleRecord() {
-    if (method === 'bank' && !bankUuid.trim()) { toast.error('Enter bank UUID'); return; }
-    await recordPayment.mutateAsync({
-      contractUuid: contract.uuid,
-      paymentUuid: payment.uuid,
-      payload: { payment_method: method, bank_uuid: method === 'bank' ? bankUuid : undefined },
-    });
-    onClose();
-  }
-
-  return (
-    <motion.div
-      initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-      className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4"
-      onClick={(e) => e.target === e.currentTarget && onClose()}
-    >
-      <motion.div
-        initial={{ scale: 0.96, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.96, opacity: 0 }}
-        className="bg-background rounded-2xl border border-border w-full max-w-sm p-6 space-y-4"
-      >
-        <div className="flex items-center justify-between">
-          <h3 className="text-base font-black">Record Installment #{payment.payment_number}</h3>
-          <button onClick={onClose} className="text-muted-foreground hover:text-foreground"><X className="w-4 h-4" /></button>
-        </div>
-
-        <div className="rounded-xl bg-muted/40 border border-border/50 p-3 space-y-1 text-sm">
-          <div className="flex justify-between"><span className="text-muted-foreground">Contract</span><span className="font-bold">{contract.contract_code}</span></div>
-          <div className="flex justify-between"><span className="text-muted-foreground">Due Date</span><span>{payment.due_date}</span></div>
-          <div className="flex justify-between"><span className="text-muted-foreground">Amount</span><span className="font-bold text-primary">{fmt(payment.amount)}</span></div>
-        </div>
-
-        {/* Payment method */}
-        <div className="grid grid-cols-2 gap-2">
-          {(['cash', 'bank'] as const).map((m) => (
-            <button
-              key={m}
-              onClick={() => setMethod(m)}
-              className={cn(
-                'flex items-center justify-center gap-2 h-11 rounded-xl border text-sm font-bold transition-all',
-                method === m
-                  ? 'border-primary bg-primary/10 text-primary'
-                  : 'border-border/50 text-muted-foreground hover:border-border',
-              )}
-            >
-              {m === 'cash' ? <Banknote className="w-4 h-4" /> : <Building2 className="w-4 h-4" />}
-              {m === 'cash' ? 'Cash' : 'Bank'}
-            </button>
-          ))}
-        </div>
-
-        {method === 'bank' && (
-          <div>
-            <label className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest mb-1 block">Bank Account UUID</label>
-            <input
-              className="w-full h-9 rounded-lg border border-border bg-background px-3 text-sm focus:outline-none focus:ring-1 focus:ring-primary/50"
-              placeholder="bank-uuid-here"
-              value={bankUuid}
-              onChange={(e) => setBankUuid(e.target.value)}
-            />
-          </div>
-        )}
-
-        <button
-          onClick={handleRecord}
-          disabled={recordPayment.isPending}
-          className="w-full h-11 rounded-xl bg-primary text-primary-foreground text-sm font-bold flex items-center justify-center gap-2 hover:bg-primary/90 disabled:opacity-50 transition-all"
-        >
-          {recordPayment.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />}
-          Confirm Payment of {fmt(payment.amount)}
-        </button>
-      </motion.div>
-    </motion.div>
-  );
-}
-
 // ── Contract Detail Panel ──────────────────────────────────────────────────────
 
 function ContractDetailPanel({ uuid, onClose }: { uuid: string; onClose: () => void }) {
   const { data: contract, isLoading } = useInstallmentContract(uuid);
   const updateStatus = useUpdateContractStatus();
-  const [paymentTarget, setPaymentTarget] = useState<InstallmentPayment | null>(null);
+  const [paying, setPaying] = useState(false);
+  const { ctx } = usePrintContext();
 
   if (isLoading) return (
     <div className="flex items-center justify-center h-40">
@@ -205,6 +117,44 @@ function ContractDetailPanel({ uuid, onClose }: { uuid: string; onClose: () => v
             </div>
           </div>
 
+          {/* What is owed today */}
+          {contract.due && (
+            <div className="rounded-xl border border-border p-4">
+              <div className="flex flex-wrap items-end justify-between gap-3">
+                <div>
+                  <p className="text-xs text-muted-foreground">To pay now</p>
+                  <p className={cn('text-2xl font-bold tabular-nums', contract.due.arrears_count > 0 && 'text-red-600 dark:text-red-400')}>{fmt(contract.due.due_now)}</p>
+                </div>
+                <button
+                  onClick={() => setPaying(true)}
+                  className="flex h-11 items-center gap-2 rounded-xl bg-primary px-5 text-sm font-bold text-primary-foreground hover:bg-primary/90"
+                >
+                  <Banknote className="h-4 w-4" /> Receive payment
+                </button>
+              </div>
+              <dl className="mt-3 grid gap-x-6 gap-y-1 border-t border-border pt-3 text-sm sm:grid-cols-2">
+                {[
+                  contract.due.arrears_count > 0 && [`Arrears, ${contract.due.arrears_count} instalment${contract.due.arrears_count > 1 ? 's' : ''}`, contract.due.arrears],
+                  contract.due.interest > 0 && ['Arrears interest', contract.due.interest],
+                  contract.due.tax > 0 && ['Special tax on the interest', contract.due.tax],
+                  contract.due.this_month > 0 && ['This month', contract.due.this_month],
+                  ['Everything left', contract.due.total_left],
+                ].filter((x): x is [string, number] => Boolean(x)).map(([label, value]) => (
+                  <div key={label} className="flex justify-between gap-3">
+                    <dt className="text-muted-foreground">{label}</dt>
+                    <dd className="font-semibold tabular-nums">{fmt(value)}</dd>
+                  </div>
+                ))}
+              </dl>
+              {contract.due.arrears_count > 0 && contract.arrears_rules && (
+                <p className="mt-2 text-xs text-muted-foreground">
+                  Interest: {contract.arrears_rules.monthlyRate}% per month on the unpaid part, counted per day
+                  {contract.arrears_rules.freeDays > 0 && ` after ${contract.arrears_rules.freeDays} days`}. Special tax: {contract.arrears_rules.taxRate}% of the interest.
+                </p>
+              )}
+            </div>
+          )}
+
           {/* Actions (if active) */}
           {contract.status === 'active' && (
             <div className="flex gap-2">
@@ -229,58 +179,81 @@ function ContractDetailPanel({ uuid, onClose }: { uuid: string; onClose: () => v
               Payment Schedule
             </p>
             <div className="space-y-1.5">
-              {contract.payments?.map((p) => (
-                <div
-                  key={p.uuid}
-                  className={cn(
-                    'flex items-center gap-3 px-4 py-2.5 rounded-xl border text-sm transition-colors',
-                    p.status === 'paid' ? 'bg-emerald-50/50 border-emerald-200/50 dark:bg-emerald-950/20'
-                      : p.status === 'overdue' ? 'bg-red-50/50 border-red-200/50 dark:bg-red-950/20'
-                      : 'bg-background border-border/50',
-                  )}
-                >
-                  <div className={cn(
-                    'w-6 h-6 rounded-full flex items-center justify-center text-[9px] font-black shrink-0',
-                    p.status === 'paid' ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900 dark:text-emerald-400'
-                      : p.status === 'overdue' ? 'bg-red-100 text-red-700 dark:bg-red-900 dark:text-red-400'
-                      : 'bg-muted text-muted-foreground',
-                  )}>
-                    {p.payment_number}
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2">
-                      <span className="font-bold tabular-nums">{fmt(p.amount)}</span>
-                      <StatusBadge status={p.status} />
+              {contract.payments?.map((p) => {
+                const state = p.status === 'paid' ? 'paid' : p.when === 'arrears' ? 'overdue' : Number(p.paid_amount) > 0 ? 'partial' : 'pending';
+                return (
+                  <div
+                    key={p.uuid}
+                    className={cn(
+                      'flex items-center gap-3 px-4 py-2.5 rounded-xl border text-sm',
+                      state === 'paid' ? 'bg-emerald-50/50 border-emerald-200/50 dark:bg-emerald-950/20'
+                        : state === 'overdue' ? 'bg-red-50/50 border-red-200/50 dark:bg-red-950/20'
+                        : 'bg-background border-border/50',
+                    )}
+                  >
+                    <span className="w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-bold shrink-0 bg-muted text-muted-foreground">
+                      {p.payment_number}
+                    </span>
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-2">
+                        <span className="font-bold tabular-nums">{fmt(p.amount)}</span>
+                        <StatusBadge status={state} />
+                      </div>
+                      <p className="text-xs text-muted-foreground mt-0.5">
+                        Due {p.due_date}
+                        {p.overdue_days ? ` · ${p.overdue_days} day${p.overdue_days > 1 ? 's' : ''} late` : ''}
+                        {p.paid_at ? ` · paid ${new Date(p.paid_at).toLocaleDateString()}` : ''}
+                        {!p.paid_at && Number(p.paid_amount) > 0 ? ` · ${fmt(Number(p.paid_amount))} paid` : ''}
+                      </p>
                     </div>
-                    <p className="text-[10px] text-muted-foreground mt-0.5">
-                      Due: {p.due_date}
-                      {p.paid_at && ` · Paid: ${new Date(p.paid_at).toLocaleDateString()}`}
-                    </p>
+                    {p.left !== undefined && (
+                      <div className="text-right shrink-0">
+                        <p className="font-semibold tabular-nums">{fmt(p.left + (p.interest_due ?? 0) + (p.tax_due ?? 0))}</p>
+                        <p className="text-xs text-muted-foreground">
+                          {p.interest_due ? `with ${fmt(p.interest_due + (p.tax_due ?? 0))} interest and tax` : 'to pay'}
+                        </p>
+                      </div>
+                    )}
                   </div>
-                  {p.status !== 'paid' && contract.status === 'active' && (
-                    <button
-                      onClick={() => setPaymentTarget(p)}
-                      className="shrink-0 flex items-center gap-1 px-3 py-1.5 rounded-lg bg-primary text-primary-foreground text-[10px] font-bold hover:bg-primary/90 transition-colors"
-                    >
-                      <Banknote className="w-3 h-3" /> Collect
-                    </button>
-                  )}
-                </div>
-              ))}
+                );
+              })}
             </div>
           </div>
+
+          {/* Receipts */}
+          {!!contract.receipts?.length && (
+            <div>
+              <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground mb-3">Receipts</p>
+              <div className="divide-y divide-border/60 rounded-xl border border-border">
+                {contract.receipts.map((r) => (
+                  <div key={r.uuid} className="flex items-center gap-3 px-4 py-2.5 text-sm">
+                    <div className="flex-1 min-w-0">
+                      <p className="font-semibold">{r.receipt_code}</p>
+                      <p className="text-xs text-muted-foreground">
+                        {new Date(r.received_at).toLocaleDateString()} · {r.payment_method}
+                        {Number(r.interest_amount) > 0 && ` · interest ${fmt(r.interest_amount)}, tax ${fmt(r.tax_amount)}`}
+                        {Number(r.advance_amount) > 0 && ` · ${fmt(r.advance_amount)} for coming months`}
+                      </p>
+                    </div>
+                    <span className="font-semibold tabular-nums">{fmt(r.amount)}</span>
+                    <button
+                      onClick={() => printInstallmentReceipt(contract, r, ctx)}
+                      aria-label={`Print receipt ${r.receipt_code}`}
+                      className="rounded-lg border border-border p-1.5 hover:bg-muted"
+                    >
+                      <Printer className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       </motion.div>
 
       {/* Record payment sub-modal */}
       <AnimatePresence>
-        {paymentTarget && (
-          <RecordPaymentModal
-            contract={contract}
-            payment={paymentTarget}
-            onClose={() => setPaymentTarget(null)}
-          />
-        )}
+        {paying && <PaymentModal contract={contract} onClose={() => setPaying(false)} />}
       </AnimatePresence>
     </motion.div>
   );
@@ -387,10 +360,11 @@ export default function InstallmentsPage() {
         </div>
       ) : (
         <div className="rounded-2xl border border-border overflow-hidden">
-          <table className="w-full text-sm">
+          <div className="overflow-x-auto">
+          <table className="w-full min-w-[900px] text-sm">
             <thead className="bg-muted/40">
               <tr>
-                {['Contract', 'Customer', 'Product', 'Down Payment', 'Monthly EMI', 'Progress', 'Status', ''].map((h) => (
+                {['Contract', 'Customer', 'Product', 'Down Payment', 'Monthly EMI', 'To pay now', 'Progress', 'Status', ''].map((h) => (
                   <th key={h} className="px-4 py-3 text-[10px] font-black uppercase tracking-widest text-muted-foreground text-left">
                     {h}
                   </th>
@@ -423,6 +397,14 @@ export default function InstallmentsPage() {
                         <p className="text-[10px] text-muted-foreground">{c.period_months} months</p>
                       </div>
                     </td>
+                    <td className="px-4 py-3 tabular-nums">
+                      {c.due ? (
+                        <>
+                          <p className={cn('font-bold', c.due.arrears_count > 0 && 'text-red-600 dark:text-red-400')}>{fmt(c.due.due_now)}</p>
+                          {c.due.arrears_count > 0 && <p className="text-[10px] text-red-600 dark:text-red-400">{c.due.overdue_days} day{c.due.overdue_days > 1 ? 's' : ''} late</p>}
+                        </>
+                      ) : '–'}
+                    </td>
                     <td className="px-4 py-3">
                       <div className="w-24">
                         <div className="flex justify-between text-[9px] mb-1">
@@ -451,6 +433,7 @@ export default function InstallmentsPage() {
               })}
             </tbody>
           </table>
+          </div>
           <Pagination page={page} limit={PAGE_SIZE} total={meta?.total ?? 0} onPage={setPage} />
         </div>
       )}

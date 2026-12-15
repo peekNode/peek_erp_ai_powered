@@ -1,4 +1,4 @@
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { installmentService } from '@/services/installment.service';
 import type {
@@ -79,20 +79,25 @@ export function useUpdateContractStatus() {
 export function useRecordInstallmentPayment() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({
-      contractUuid,
-      paymentUuid,
-      payload,
-    }: {
-      contractUuid: string;
-      paymentUuid: string;
-      payload: RecordPaymentPayload;
-    }) => installmentService.recordPayment(contractUuid, paymentUuid, payload),
-    onSuccess: (_, { contractUuid }) => {
-      qc.invalidateQueries({ queryKey: INSTALLMENT_KEYS.contracts() });
-      qc.invalidateQueries({ queryKey: INSTALLMENT_KEYS.contract(contractUuid) });
-      toast.success('Installment payment recorded.');
+    mutationFn: ({ contractUuid, payload }: { contractUuid: string; payload: RecordPaymentPayload }) =>
+      installmentService.recordPayment(contractUuid, payload),
+    onSuccess: ({ receipt }) => {
+      qc.invalidateQueries({ queryKey: ['installment'] });
+      toast.success(`Payment saved, receipt ${receipt.receipt_code}`);
     },
-    onError: () => toast.error('Failed to record payment.'),
+    onError: (err: { response?: { data?: { message?: string } } }) =>
+      toast.error(err.response?.data?.message ?? 'Failed to record payment.'),
+  });
+}
+
+/** How an amount would be divided over the instalments, calculated by the server. */
+export function usePaymentPreview(contractUuid: string, amount: number) {
+  return useQuery({
+    queryKey: ['installment', 'preview', contractUuid, amount],
+    queryFn: () => installmentService.previewPayment(contractUuid, amount),
+    enabled: amount > 0,
+    placeholderData: keepPreviousData,
+    retry: false,
+    gcTime: 0,
   });
 }

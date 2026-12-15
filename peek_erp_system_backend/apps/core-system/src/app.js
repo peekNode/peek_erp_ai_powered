@@ -99,6 +99,8 @@ app.use('/cs/api/v1/stripe', stripeRoutes);
 app.use('/cs/api/v1/bank-transfer', bankTransferRoutes);
 app.use('/cs/api/v1/tokens', tokenRoutes);
 app.use('/cs/api/v1/customer-display', customerDisplayRoutes);
+// Demo and application requests from the public website
+app.use('/cs/api/v1/contact-requests', require('./modules/contact/contact.routes'));
 
 // ── API Docs (non-production only) ──────────────────────────────────────────
 if (process.env.NODE_ENV !== 'production') {

@@ -1,6 +1,7 @@
 const salesProcessor = require('../processors/sales.processor');
 const salesRepository = require('../repositories/sales.repository');
 const returnRepository = require('../repositories/return.repository');
+const quotationRepository = require('../repositories/quotation.repository');
 
 // ── Real cross-domain services ────────────────────────────────────────────────
 const stockMovementService = require('../../inventory/services/stockMovement.service');
@@ -150,6 +151,11 @@ class SalesOrchestrator {
         batch,
         item.quantity,
       );
+    }
+
+    // The quotation this bill was made from cannot be used again
+    if (payload.quotation_uuid) {
+      await quotationRepository.markConverted(payload.quotation_uuid, businessId, sale.uuid, transaction);
     }
 
     // ── Step 5: Stock movements OUT ──────────────────────────────────────────
