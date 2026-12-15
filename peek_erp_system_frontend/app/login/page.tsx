@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
@@ -117,21 +118,11 @@ export default function LoginPage() {
               </p>
             </div>
 
-            {/* Stats */}
-            <div className="relative z-10 flex gap-6">
-              {[
-                { num: "12+", label: "Businesses" },
-                { num: "99.9%", label: "Uptime" },
-                { num: "SOC 2", label: "Certified" },
-              ].map(({ num, label }) => (
-                <div key={label} className="flex flex-col gap-0.5">
-                  <span className="text-white text-xl font-medium">{num}</span>
-                  <span className="text-white/40 text-[11px] uppercase tracking-wider">
-                    {label}
-                  </span>
-                </div>
-              ))}
-            </div>
+            <p className="relative z-10 text-white/50 text-sm leading-relaxed">
+              Billing, stock and accounts
+              <br />
+              for all your branches.
+            </p>
           </div>
 
           {/* ── Right Panel ── */}
@@ -238,12 +229,12 @@ export default function LoginPage() {
                     Remember me for 30 days
                   </span>
                 </label>
-                <a
-                  href="#"
+                <Link
+                  href={ROUTES.AUTH.FORGOT_PASSWORD}
                   className="text-sm text-indigo-500 font-medium hover:underline"
                 >
                   Forgot password?
-                </a>
+                </Link>
               </div>
 
               {/* Submit */}

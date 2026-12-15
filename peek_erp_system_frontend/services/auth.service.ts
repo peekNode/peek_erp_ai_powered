@@ -96,12 +96,8 @@ export const authService = {
     });
   },
 
-  async forgotPassword(email: string): Promise<{ reset_token?: string; expires_in_minutes: number }> {
-    const response = await apiClient.post<ApiResponse<{ reset_token?: string; expires_in_minutes: number }>>(
-      API_ROUTES.AUTH.FORGOT_PASSWORD,
-      { email }
-    );
-    return response.data.data;
+  async forgotPassword(email: string): Promise<void> {
+    await apiClient.post(API_ROUTES.AUTH.FORGOT_PASSWORD, { email });
   },
 
   async resetPassword(email: string, token: string, newPassword: string): Promise<void> {

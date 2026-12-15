@@ -28,7 +28,8 @@ export function middleware(request: NextRequest) {
   }
 
   // 2. If trying to access public auth routes while already authenticated
-  if (token && isPublicRoute) {
+  // (a link from a password email must work for them too)
+  if (token && isPublicRoute && !pathname.startsWith('/reset-password')) {
     return NextResponse.redirect(new URL('/', request.url));
   }
 

@@ -4,6 +4,10 @@ const ApiError = require('../utils/ApiError');
 const ApiResponse = require('../utils/ApiResponse');
 const logger = require('../globals/logger');
 
+/** Passwords, tokens and codes must never reach the logs. */
+const SECRET_KEY = /password|secret|token|pin$|otp|^code$/i;
+const hideSecrets = (key, value) => (SECRET_KEY.test(key) && value ? '[hidden]' : value);
+
 /**
  * Global Express error-handling middleware
  *
@@ -80,7 +84,7 @@ function errorMiddleware(err, req, res, next) {
       userUuid: req.context?.user_uuid || null,
       body:
         req.body && Object.keys(req.body).length > 0
-          ? JSON.stringify(req.body).slice(0, 2000)
+          ? JSON.stringify(req.body, hideSecrets).slice(0, 2000)
           : undefined,
     },
 

@@ -7,6 +7,7 @@
 #   core-business          http://localhost:3002
 #   notification           http://localhost:3003
 #   RabbitMQ UI            http://localhost:15672
+#   Test mailbox           http://localhost:8025
 #   Postgres               localhost:${POSTGRES_HOST_PORT:-5433}
 
 name: peek-erp-ai
@@ -43,7 +44,7 @@ x-backend-env: &backend-env
   # used by the gateway subscription guard and core-business settings cache
   CORE_SYSTEM_HOST: core-system
   CORE_SYSTEM_PORT: 3001
-  FRONTEND_ORIGIN: http://localhost:3000
+  FRONTEND_ORIGIN: ${APP_URL:-http://localhost:3000}
   CORE_BUSINESS_URL: http://core-business:3002
   # nodemon -L polls, needed for file changes from a Windows bind mount
   CHOKIDAR_USEPOLLING: "true"
@@ -97,6 +98,12 @@ services:
       <<: *backend-env
       PORT: 3001
       DB_NAME: peek_erp_core_system
+      # Email. Without settings in .env, everything goes to the test mailbox below
+      SMTP_HOST: ${SMTP_HOST:-mailpit}
+      SMTP_PORT: ${SMTP_PORT:-1025}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      MAIL_FROM: ${MAIL_FROM:-PeekERP <no-reply@localhost>}
       # permission catalog for the seeders (the backend keeps its own copy outside git)
       PERMISSIONS_CSV_PATH: /app/docker/seed/permissions.csv
     # Migrate (+ seed on an empty DB), then start with hot reload
@@ -112,6 +119,14 @@ services:
       - ./peek_erp_system_backend/scripts/seed-settings-direct.js:/app/scripts/seed-settings-direct.js:ro
       # uploaded customer-display images (would be lost on container recreate)
       - core_system_uploads:/app/uploads
+
+  # Catches emails during development, nothing leaves this computer. Reachable only from here,
+  # because the links in the emails open accounts.
+  mailpit:
+    image: axllent/mailpit:v1.35
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8025:8025"
 
   core-business:
     <<: *backend

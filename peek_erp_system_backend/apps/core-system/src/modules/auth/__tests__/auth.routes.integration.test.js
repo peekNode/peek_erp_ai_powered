@@ -36,6 +36,7 @@ jest.mock('../../../middlewares/rate-limit.middleware', () => ({
   loginRateLimit: (req, res, next) => next(),
   otpRateLimit: (req, res, next) => next(),
   passwordResetRateLimit: (req, res, next) => next(),
+  passwordResetAddressLimit: (req, res, next) => next(),
 }));
 
 const AuthController = require('../controllers/auth.controller');

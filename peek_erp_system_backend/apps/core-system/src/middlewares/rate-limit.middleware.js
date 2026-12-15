@@ -46,20 +46,41 @@ const otpRateLimit = rateLimit({
   },
 });
 
+/** The visitor's address. Behind the gateway, req.ip is the gateway itself. */
+const visitorKey = (req) => {
+  const forwarded = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim();
+  return ipKeyGenerator(forwarded || req.ip || '');
+};
+
 /**
- * Password reset — 3 requests per hour.
+ * Password reset — 3 emails per hour for one account, so that nobody can flood a mailbox,
+ * and 20 requests per hour from one address (also for using the link).
  */
+const passwordResetMessage = {
+  success: false,
+  error_code: 'RATE_LIMIT_EXCEEDED',
+  message: 'Too many password reset requests. Please try again after an hour.',
+};
 const passwordResetRateLimit = rateLimit({
   windowMs: 60 * 60 * 1000,
   max: 3,
+  keyGenerator: (req) => {
+    const email = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
+    return `reset:${email || visitorKey(req)}`;
+  },
   standardHeaders: true,
   legacyHeaders: false,
   ...VALIDATE_OPTIONS,
-  message: {
-    success: false,
-    error_code: 'RATE_LIMIT_EXCEEDED',
-    message: 'Too many password reset requests. Please try again after an hour.',
-  },
+  message: passwordResetMessage,
+});
+const passwordResetAddressLimit = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  max: 20,
+  keyGenerator: (req) => `reset-address:${visitorKey(req)}`,
+  standardHeaders: false,
+  legacyHeaders: false,
+  ...VALIDATE_OPTIONS,
+  message: passwordResetMessage,
 });
 
 /**
@@ -74,10 +95,7 @@ const contactMessage = {
 const contactRateLimit = rateLimit({
   windowMs: 60 * 60 * 1000,
   max: 5,
-  keyGenerator: (req) => {
-    const forwarded = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim();
-    return `contact:${ipKeyGenerator(forwarded || req.ip || '')}`;
-  },
+  keyGenerator: (req) => `contact:${visitorKey(req)}`,
   standardHeaders: true,
   legacyHeaders: false,
   ...VALIDATE_OPTIONS,
@@ -99,4 +117,5 @@ module.exports = {
   loginRateLimit,
   otpRateLimit,
   passwordResetRateLimit,
+  passwordResetAddressLimit,
 };

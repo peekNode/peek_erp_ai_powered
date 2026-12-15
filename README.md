@@ -167,6 +167,8 @@ All settings are in the file `.env` in the main folder. It is never uploaded to 
 | `JWT_ACCESS_EXPIRES_IN`, `JWT_REFRESH_EXPIRES_IN` | how long a login lasts | |
 | `GATEWAY_SECRET` | proves that a request came through the gateway | **change** |
 | `ENCRYPTION_KEY` | encrypts stored AI keys, 64 hex characters | **change, then keep it safe**: without it the stored AI keys cannot be read |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `MAIL_FROM` | send emails, such as *Forgot password* | **needed for real use.** Empty: no email leaves the computer, you read them at http://localhost:8025 |
+| `APP_URL` | address of the app in emails | your web address |
 | `AI_PROVIDER`, `GEMINI_API_KEY`, `GROQ_API_KEY`, … | AI service for all businesses, optional | an owner can also enter a key in *Settings → AI Assistant* |
 | `AI_RETENTION_DAYS` | delete unused AI conversations after this many days | |
 

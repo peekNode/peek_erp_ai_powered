@@ -196,8 +196,25 @@ class TokenService {
 
     if (!found) throw new Error('Invalid or expired reset token');
 
-    // Revoke after use
-    await found.update({ revoked_at: new Date() });
+    // Works once, also for two requests at the same moment
+    const [used] = await Token.update(
+      { revoked_at: new Date() },
+      { where: { uuid: found.uuid, revoked_at: null } },
+    );
+    if (!used) throw new Error('Invalid or expired reset token');
+
+    // Older links of this user are void too
+    await Token.update(
+      { revoked_at: new Date() },
+      {
+        where: {
+          user_id: userUuid,
+          token_type: 'others',
+          name: 'password_reset',
+          revoked_at: null,
+        },
+      },
+    );
     return found;
   }
 }

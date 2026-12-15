@@ -7,6 +7,7 @@ const {
   loginRateLimit,
   otpRateLimit,
   passwordResetRateLimit,
+  passwordResetAddressLimit,
 } = require('../../middlewares/rate-limit.middleware');
 
 const router = express.Router();
@@ -354,12 +355,9 @@ router.post('/change-password', PasswordController.changePassword);
  * /auth/forgot-password:
  *   post:
  *     tags: [Password Management]
- *     summary: Request a password reset token
+ *     summary: Send an email with a link to choose a new password
  *     description: |
- *       Generates a secure reset token valid for 60 minutes.
- *       In production this would be emailed to the user.
- *       Always returns the same message to prevent email enumeration.
- *       **In non-production environments the token is returned in the response for testing.**
+ *       The link works once, for 60 minutes. The answer is the same whether or not the account exists.
  *     operationId: forgotPassword
  *     requestBody:
  *       required: true
@@ -375,23 +373,25 @@ router.post('/change-password', PasswordController.changePassword);
  *                 example: user@example.com
  *     responses:
  *       200:
- *         description: Reset token generated (always succeeds to prevent enumeration)
+ *         description: Request accepted
  *         content:
  *           application/json:
  *             schema:
  *               $ref: '#/components/schemas/ApiResponse'
  *             example:
  *               success: true
- *               message: If that email exists, a reset link has been sent.
- *               data:
- *                 reset_token: a3b8e...
- *                 expires_in_minutes: 60
+ *               message: If this email has an account, a link is on its way.
  *       400:
  *         $ref: '#/components/responses/ValidationError'
  *       429:
  *         $ref: '#/components/responses/RateLimitError'
  */
-router.post('/forgot-password', passwordResetRateLimit, PasswordController.forgotPassword);
+router.post(
+  '/forgot-password',
+  passwordResetAddressLimit,
+  passwordResetRateLimit,
+  PasswordController.forgotPassword,
+);
 
 // ─────────────────────────────────────────────────────────────────────────────
 // POST /auth/reset-password
@@ -439,7 +439,7 @@ router.post('/forgot-password', passwordResetRateLimit, PasswordController.forgo
  *         description: Invalid or expired token
  *         $ref: '#/components/responses/ValidationError'
  */
-router.post('/reset-password', PasswordController.resetPassword);
+router.post('/reset-password', passwordResetAddressLimit, PasswordController.resetPassword);
 
 // ─────────────────────────────────────────────────────────────────────────────
 // POST /auth/set-pin
