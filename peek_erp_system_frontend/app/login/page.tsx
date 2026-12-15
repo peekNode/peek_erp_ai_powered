@@ -253,31 +253,6 @@ export default function LoginPage() {
                   "Sign in to dashboard"
                 )}
               </button>
-
-              {/* Divider */}
-              <div className="flex items-center gap-3 text-[#ccc] text-xs">
-                <span className="flex-1 h-px bg-[#e2e1de]" />
-                or
-                <span className="flex-1 h-px bg-[#e2e1de]" />
-              </div>
-
-              {/* SSO */}
-              <button
-                type="button"
-                className="w-full h-10 bg-white border border-[#e2e1de] hover:border-[#bbb] rounded-[10px] text-sm text-[#444] flex items-center justify-center gap-2 transition-colors"
-              >
-                <svg
-                  className="w-4 h-4"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.8"
-                >
-                  <circle cx="12" cy="12" r="10" />
-                  <path d="M12 8v4l3 3" />
-                </svg>
-                Continue with SSO
-              </button>
             </form>
 
             {/* Footer */}
