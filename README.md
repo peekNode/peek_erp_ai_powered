@@ -8,6 +8,8 @@ Peek ERP with the Peek Intelligence AI assistant. Everything is in this reposito
 | `peek_erp_system_frontend/` | web app | `peek_erp_system_frontend`, branch `demo/client-demo` |
 | `docker/` | database setup and demo data | |
 
+**Database documentation** with diagrams: [docs/database](docs/database/README.md)
+
 ### Getting the code
 
 ```bash
