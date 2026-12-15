@@ -1,0 +1,86 @@
+openapi: 3.0.0
+info:
+  title: Daily Analytics Aggregation Engine
+  version: 1.0.0
+
+tags:
+  - name: Analytics Insights
+    description: Reporting mechanisms parsing pre-aggregated event datasets cleanly separated by status boundaries.
+
+paths:
+  /analytics:
+    get:
+      tags: [Analytics Insights]
+      summary: Retrieve lists of daily aggregated metrics safely.
+      parameters:
+        - name: start_date
+          in: query
+          schema:
+            type: string
+            format: date
+          description: YYYY-MM-DD bounding logic mappings
+        - name: end_date
+          in: query
+          schema:
+            type: string
+            format: date
+        - name: branch_id
+          in: query
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: OK
+
+  /analytics/recalculate:
+    post:
+      tags: [Analytics Insights]
+      summary: Absolute Bulk Recalculation Override
+      description: Re-processes ALL native repositories (Sales, Finance, Inv) recalculating absolutely all fields bypassing incremental logic.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [analytics_date]
+              properties:
+                analytics_date: { type: string, format: date }
+                branch_id:
+                  {
+                    type: string,
+                    format: uuid,
+                    description: 'Optionally calculate specifically for one node',
+                  }
+      responses:
+        '200':
+          description: Recalculated accurately dumping existing data maps cleanly safely preserving historically manually-set locks.
+        '400':
+          description: Rejects execution entirely if Target Date has Status = `locked`.
+
+  /analytics/{id}/finalize:
+    put:
+      tags: [Analytics Insights]
+      summary: Transition a Date mapping to `finalized` marking standard bounds closures mitigating soft data modifications safely.
+      parameters:
+        - name: id
+          in: path
+          schema: { type: string, format: uuid }
+          required: true
+      responses:
+        '200':
+          description: Marked successfully.
+
+  /analytics/{id}/lock:
+    put:
+      tags: [Analytics Insights]
+      summary: Hard Permanent State Overwrite bounding historical audits inherently.
+      parameters:
+        - name: id
+          in: path
+          schema: { type: string, format: uuid }
+          required: true
+      responses:
+        '200':
+          description: Locked irrevocably.

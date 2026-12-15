@@ -1,0 +1,15 @@
+# Demo / client-presentation mode: production frontend build (fast page loads).
+#   docker compose -f docker-compose.yml -f docker-compose.demo.yml up -d --build
+services:
+  frontend:
+    build:
+      context: ./peek_erp_system_frontend
+      dockerfile: ../docker/frontend.prod.Dockerfile
+      args:
+        API_GATEWAY_URL: http://api-gateway:8000
+    image: peek-erp-ai-frontend:demo
+    environment: !override
+      NODE_ENV: production
+      API_GATEWAY_URL: http://api-gateway:8000
+    volumes: !reset []
+    command: !reset null

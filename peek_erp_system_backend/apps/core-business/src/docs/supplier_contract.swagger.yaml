@@ -1,0 +1,127 @@
+openapi: 3.0.0
+info:
+  title: Supplier & Contract Management
+  version: 1.0.0
+
+tags:
+  - name: Suppliers
+    description: Core supplier lifecycle including Active/Inactive switching natively controlling downstream contract logic.
+  - name: Contacts
+    description: Nested array management isolating individual communication paths safely deleted via Paranoid schemas.
+  - name: Contracts
+    description: Contract payloads that are universally appended. Version 2 can ONLY map explicitly if Version 1 triggers an Expiry status logically inside processors natively.
+
+paths:
+  /suppliers:
+    post:
+      tags: [Suppliers]
+      summary: Establish new Supplier Account
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                supplier_code: { type: string }
+                name: { type: string }
+                email: { type: string }
+                phone: { type: string }
+      responses:
+        '201':
+          description: Created
+    get:
+      tags: [Suppliers]
+      responses:
+        '200':
+          description: OK
+
+  /suppliers/{supplier_uuid}/status:
+    put:
+      tags: [Suppliers]
+      summary: Deactivate or Activate Supplier
+      description: Deactivating completely shields against generating any upcoming Contracts. Old active contracts theoretically persist but services natively check Supplier status during usage flows.
+      parameters:
+        - name: supplier_uuid
+          in: path
+          schema: { type: string, format: uuid }
+          required: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                status: { type: string, enum: [active, inactive] }
+      responses:
+        '200':
+          description: OK
+
+  /suppliers/{supplier_uuid}/contracts:
+    post:
+      tags: [Contracts]
+      summary: Generate Version 1 initial Contract
+      description: This API explicitly rejects if any active bounds currently exist in the database for the targeted supplier.
+      parameters:
+        - name: supplier_uuid
+          in: path
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                contract_code: { type: string }
+                contact_person_uuid: { type: string, format: uuid }
+                start_date: { type: string, format: date }
+                end_date: { type: string, format: date }
+      responses:
+        '201':
+          description: Initial generated V1.
+
+  /suppliers/{supplier_uuid}/contracts/upgrade:
+    post:
+      tags: [Contracts]
+      summary: Replace active Contract with bumped Version + 1
+      description: Safely maps previous contract status -> expired, clones missing config keys optionally passing down inheritance iteratively.
+      parameters:
+        - name: supplier_uuid
+          in: path
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                contract_code: { type: string }
+                contact_person_uuid: { type: string, format: uuid }
+                start_date: { type: string, format: date }
+                end_date: { type: string, format: date }
+      responses:
+        '201':
+          description: Bumped successfully to v(n+1)
+
+  /suppliers/{supplier_uuid}/contracts/cancel:
+    put:
+      tags: [Contracts]
+      summary: Manually extinguish the active contract requiring typed justification rationale.
+      parameters:
+        - name: supplier_uuid
+          in: path
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                cancel_reason: { type: string, minLength: 3 }
+      responses:
+        '200':
+          description: Executed securely.

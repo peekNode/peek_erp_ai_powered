@@ -1,0 +1,80 @@
+{
+  "_note": "AI services a business can choose. Models and limits checked on the providers' own pages in December 2026; free plans change often. main = reasons, reports, Tamil and Sinhala; lite = simple questions; backup = tried once when the limit of the other model is reached (same provider, never another company). slim = small limits: tools are left out of short questions whose figures are already there. min_output = room for models that reason at length before answering.",
+  "gemini": {
+    "label": "Google Gemini",
+    "env": "GEMINI_API_KEY",
+    "baseURL": "https://generativelanguage.googleapis.com/v1beta/openai/",
+    "main": "gemini-4-hydrogen",
+    "lite": "gemini-3.5-flash-lite",
+    "backup": "gemini-3.5-flash-lite",
+    "extra": { "reasoning_effort": "low" },
+    "cost": "free",
+    "about": "Free plan with a daily limit, shown in Google AI Studio.",
+    "privacy": "On the free plan Google may use your questions and figures to improve its products. The paid plan does not.",
+    "key_url": "https://aistudio.google.com/apikey"
+  },
+  "groq": {
+    "label": "Groq",
+    "env": "GROQ_API_KEY",
+    "baseURL": "https://api.groq.com/openai/v1",
+    "main": "openai/gpt-oss-120b",
+    "lite": "openai/gpt-oss-20b",
+    "backup": "openai/gpt-oss-20b",
+    "extra": { "reasoning_effort": "low", "include_reasoning": false },
+    "extra_only_for": "openai/gpt-oss",
+    "slim": true,
+    "max_output": 2000,
+    "cost": "free",
+    "about": "Very fast. Small free limits per minute and per day, shown in your Groq account.",
+    "privacy": "Groq does not keep questions by default, except to investigate faults or abuse.",
+    "key_url": "https://console.groq.com/keys"
+  },
+  "openrouter": {
+    "label": "OpenRouter",
+    "env": "OPENROUTER_API_KEY",
+    "baseURL": "https://openrouter.ai/api/v1",
+    "main": "meta/muse-ember-1.1:free",
+    "lite": "meta/muse-ember-1.1:free",
+    "backup": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "extra": { "reasoning": { "effort": "low", "exclude": true } },
+    "min_output": 6000,
+    "cost": "free",
+    "about": "Many free models. 50 requests a day, or 1,000 once you have bought $10 of credit.",
+    "privacy": "Some free models may store questions or train on them. You can block those in your OpenRouter privacy settings.",
+    "key_url": "https://openrouter.ai/settings/keys"
+  },
+  "ollama": {
+    "label": "Ollama",
+    "env": "OLLAMA_BASE_URL",
+    "timeout_ms": 300000,
+    "main": "gemma4",
+    "lite": "gemma4",
+    "extra": { "reasoning_effort": "none" },
+    "slim": true,
+    "max_output": 2000,
+    "cost": "free",
+    "about": "No limits and no key. Runs on the server of this installation and needs a strong computer.",
+    "privacy": "Your figures stay on your own server, unless you choose one of Ollama's cloud models.",
+    "key_url": "https://ollama.com/download"
+  },
+  "openai": {
+    "label": "OpenAI",
+    "env": "OPENAI_API_KEY",
+    "main": "gpt-6.1-terra",
+    "lite": "gpt-6-luna",
+    "cost": "paid",
+    "about": "Paid by use.",
+    "privacy": "Check the data terms of your OpenAI account.",
+    "key_url": "https://platform.openai.com/api-keys"
+  },
+  "anthropic": {
+    "label": "Claude",
+    "env": "ANTHROPIC_API_KEY",
+    "main": "claude-opus-5-5",
+    "lite": "claude-haiku-5-5",
+    "cost": "paid",
+    "about": "Paid by use.",
+    "privacy": "Check the data terms of your Anthropic account.",
+    "key_url": "https://platform.claude.com/settings/keys"
+  }
+}

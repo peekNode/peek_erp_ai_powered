@@ -1,0 +1,177 @@
+openapi: 3.0.0
+info:
+  title: Product Module (Core Business)
+  version: 1.0.0
+
+tags:
+  - name: Brands
+    description: API for managing brands
+  - name: Categories
+    description: API for managing product taxonomy
+  - name: SubCategories
+    description: API for secondary taxonomy
+  - name: Products
+    description: Multi-tenant product inventory management
+
+paths:
+  /brands:
+    post:
+      tags: [Brands]
+      summary: Create a new brand
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [brand_code, name]
+              properties:
+                brand_code: { type: string, maxLength: 30 }
+                name: { type: string, maxLength: 150 }
+                description: { type: string }
+      responses:
+        '201':
+          description: Created successfully
+    get:
+      tags: [Brands]
+      summary: List brands with pagination
+      parameters:
+        - name: page
+          in: query
+          schema: { type: integer, default: 1 }
+        - name: limit
+          in: query
+          schema: { type: integer, default: 10 }
+        - name: search
+          in: query
+          schema: { type: string }
+      responses:
+        '200':
+          description: A paginated list of brands
+  /brands/{id}:
+    put:
+      tags: [Brands]
+      summary: Update a brand
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                brand_code: { type: string }
+                name: { type: string }
+                description: { type: string }
+      responses:
+        '200':
+          description: Updated successfully
+    delete:
+      tags: [Brands]
+      summary: Soft delete a brand
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Deleted successfully
+
+  /categories:
+    post:
+      tags: [Categories]
+      summary: Create a category
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [category_code, name]
+              properties:
+                category_code: { type: string }
+                name: { type: string }
+                description: { type: string }
+      responses:
+        '201':
+          description: Created
+    get:
+      tags: [Categories]
+      summary: List categories
+      responses:
+        '200':
+          description: OK
+
+  /sub-categories:
+    post:
+      tags: [SubCategories]
+      summary: Create a sub-category linked to a category
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [sub_category_code, category_uuid, name]
+              properties:
+                sub_category_code: { type: string }
+                category_uuid: { type: string, format: uuid }
+                name: { type: string }
+      responses:
+        '201':
+          description: Created
+    get:
+      tags: [SubCategories]
+      summary: List sub-categories, optionally filtered by category
+      parameters:
+        - name: category_uuid
+          in: query
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: OK
+
+  /products:
+    post:
+      tags: [Products]
+      summary: Create a complex product with inventory rules
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [product_code, category_uuid, name, unit]
+              properties:
+                product_code: { type: string }
+                category_uuid: { type: string, format: uuid }
+                sub_category_uuid: { type: string, format: uuid }
+                brand_uuid: { type: string, format: uuid }
+                name: { type: string }
+                sku: { type: string }
+                barcode: { type: string }
+                unit: { type: string }
+                is_expiry_enabled: { type: boolean, default: false }
+                is_warranty_enabled: { type: boolean, default: false }
+                low_stock_threshold: { type: integer, default: 10 }
+      responses:
+        '201':
+          description: Created
+    get:
+      tags: [Products]
+      summary: Advanced paginated listing with relation filters
+      parameters:
+        - name: category_uuid
+          in: query
+          schema: { type: string, format: uuid }
+        - name: brand_uuid
+          in: query
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: OK

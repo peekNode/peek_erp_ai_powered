@@ -1,0 +1,11 @@
+.env
+.env.*
+!.env.example
+.DS_Store
+node_modules/
+
+# Local credentials - never commit
+test_credential.txt
+
+# local database dumps
+backups/

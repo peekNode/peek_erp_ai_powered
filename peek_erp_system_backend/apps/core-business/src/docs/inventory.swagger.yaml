@@ -1,0 +1,182 @@
+openapi: 3.0.0
+info:
+  title: Inventory Module (Core Business)
+  version: 1.0.0
+
+tags:
+  - name: Stock Movements
+    description: Immutable transaction log of all inventory events (IN/OUT)
+  - name: Current Stock
+    description: Read-only derived materialization of actual stock levels
+  - name: Stock Adjustments
+    description: Multi-item draft capabilities for resolving discrepancies
+
+paths:
+  /movements:
+    post:
+      tags: [Stock Movements]
+      summary: Record a new stock movement
+      description: The singular entry point for altering stock logic. This automatically hooks into the StockProcessor to update actual levels.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [movement_code, branch_id, product_uuid, movement_type, quantity]
+              properties:
+                movement_code: { type: string, maxLength: 30 }
+                branch_id: { type: string, format: uuid }
+                product_uuid: { type: string, format: uuid }
+                movement_type:
+                  type: string
+                  enum: [sale, purchase, adjustment, transfer]
+                movement_direction:
+                  type: string
+                  enum: [in, out]
+                  description: Required ONLY if movement_type is 'adjustment'. Otherwise direction is determined natively.
+                quantity: { type: number, format: float, minimum: 0.01 }
+                purchase_price: { type: number, format: float, default: 0.0 }
+                selling_price: { type: number, format: float, default: 0.0 }
+                expiry_date: { type: string, format: date }
+                destination_branch_id:
+                  type: string
+                  format: uuid
+                  description: Required ONLY if movement_type is 'transfer'
+                reference_type: { type: string }
+                reference_uuid: { type: string, format: uuid }
+                remarks: { type: string }
+      responses:
+        '201':
+          description: Stock movement recorded securely
+    get:
+      tags: [Stock Movements]
+      summary: Retrieve raw stock movement logs
+      parameters:
+        - name: page
+          in: query
+          schema: { type: integer, default: 1 }
+        - name: limit
+          in: query
+          schema: { type: integer, default: 10 }
+        - name: product_uuid
+          in: query
+          schema: { type: string, format: uuid }
+        - name: branch_id
+          in: query
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Paginated movement history returned
+
+  /current:
+    get:
+      tags: [Current Stock]
+      summary: List derived static stock batch quantities
+      parameters:
+        - name: page
+          in: query
+          schema: { type: integer, default: 1 }
+        - name: limit
+          in: query
+          schema: { type: integer, default: 10 }
+        - name: product_uuid
+          in: query
+          schema: { type: string, format: uuid }
+        - name: branch_id
+          in: query
+          schema: { type: string, format: uuid }
+        - name: low_stock
+          in: query
+          schema: { type: boolean, default: false }
+          description: Filters to show only stock levels <= 10
+      responses:
+        '200':
+          description: OK
+
+  /adjustments:
+    post:
+      tags: [Stock Adjustments]
+      summary: Create an adjustment draft (pending status)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [branch_id, adjustment_type, items]
+              properties:
+                branch_id: { type: string, format: uuid }
+                adjustment_type: { type: string, enum: [loss, addition, correction] }
+                reason: { type: string }
+                items:
+                  type: array
+                  items:
+                    type: object
+                    required: [product_uuid, adjustment_quantity]
+                    properties:
+                      product_uuid: { type: string, format: uuid }
+                      adjustment_quantity: { type: number, format: float }
+                      purchase_price: { type: number, format: float }
+      responses:
+        '201':
+          description: Created adjustment draft
+    get:
+      tags: [Stock Adjustments]
+      summary: View adjustment drafts
+      parameters:
+        - name: page
+          in: query
+          schema: { type: integer, default: 1 }
+        - name: limit
+          in: query
+          schema: { type: integer, default: 10 }
+        - name: status
+          in: query
+          schema: { type: string, enum: [pending, approved, rejected] }
+        - name: branch_id
+          in: query
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: List of adjustments
+
+  /adjustments/{id}:
+    get:
+      tags: [Stock Adjustments]
+      summary: Retrieve specific adjustment including child items
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Adjustment record
+
+  /adjustments/{id}/approve:
+    put:
+      tags: [Stock Adjustments]
+      summary: Run approval flow
+      description: This loops through the adjustment items, translates them into abstract stockMovements, triggering the processor logic natively and finalizing stock edits cleanly.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Processed.
+
+  /adjustments/{id}/reject:
+    put:
+      tags: [Stock Adjustments]
+      summary: Throw out adjustment
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Rejected flag set.

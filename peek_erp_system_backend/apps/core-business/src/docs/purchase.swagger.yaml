@@ -1,0 +1,124 @@
+openapi: 3.0.0
+info:
+  title: Orchestrated Purchase System
+  version: 1.0.0
+
+tags:
+  - name: Purchases
+    description: Core Purchase orders driving upstream dependencies globally.
+  - name: Purchase Returns
+    description: Nested approvals executing analytical deductions accurately.
+
+paths:
+  /purchases:
+    post:
+      tags: [Purchases]
+      summary: Draft Initial Purchase Request
+      description: Generates pending `ordered` states locking logical arrays preventing Stock manipulation inherently.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [purchase_no, supplier_uuid, items]
+              properties:
+                purchase_no: { type: string }
+                supplier_uuid: { type: string, format: uuid }
+                total_discount:
+                  {
+                    type: number,
+                    description: 'Flat structural discount applied post-calculation natively.',
+                  }
+                items:
+                  type: array
+                  items:
+                    type: object
+                    required: [stock_uuid, quantity, purchase_price]
+                    properties:
+                      stock_uuid:
+                        {
+                          type: string,
+                          format: uuid,
+                          description: 'Target global generic Product mapping ID.',
+                        }
+                      quantity: { type: number, minimum: 1 }
+                      purchase_price: { type: number }
+                      discount_per_item: { type: number }
+      responses:
+        '201':
+          description: Draft generated intrinsically.
+
+  /purchases/{id}/receive:
+    put:
+      tags: [Purchases]
+      summary: Orchestrate Formal Receipt (CRITICAL)
+      description: This endpoint triggers the internal Orchestrator mapping cross-module states. It natively invokes `Inventory(StockMovement IN)` and `Analytics(TotalExpense += Amount)`.
+      parameters:
+        - name: id
+          in: path
+          schema: { type: string, format: uuid }
+          required: true
+      responses:
+        '200':
+          description: Fully Received. Integrations executed seamlessly.
+        '400':
+          description: Target already formally received previously.
+
+  /purchases/{id}/cancel:
+    put:
+      tags: [Purchases]
+      summary: Soft Cancel
+      description: Locks the Purchase dropping logical states to cancelled natively. Fails if the array is already Received/Returned.
+      parameters:
+        - name: id
+          in: path
+          schema: { type: string, format: uuid }
+          required: true
+      responses:
+        '200':
+          description: Cancelled properly.
+
+  /purchases/returns:
+    post:
+      tags: [Purchase Returns]
+      summary: Generate Pending Return Object
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [purchase_return_id, purchase_uuid, supplier_uuid, reason, items]
+              properties:
+                purchase_return_id: { type: string }
+                purchase_uuid: { type: string, format: uuid }
+                supplier_uuid: { type: string, format: uuid }
+                reason: { type: string, minLength: 3 }
+                items:
+                  type: array
+                  items:
+                    type: object
+                    required: [product_id, quantity, unit_cost, condition_status]
+                    properties:
+                      product_id: { type: string, format: uuid }
+                      quantity: { type: number, minimum: 0.01 }
+                      unit_cost: { type: number }
+                      condition_status: { type: string, enum: [good, damaged, expired, defective] }
+      responses:
+        '201':
+          description: Target return pending admin review natively.
+
+  /purchases/returns/{id}/approve:
+    put:
+      tags: [Purchase Returns]
+      summary: Orchestrate Deductions (CRITICAL)
+      description: Approval drives structural locks mapping sub-modules. It forces `Inventory(StockMovement OUT)` and `Analytics(TotalExpense -= Amount)`.
+      parameters:
+        - name: id
+          in: path
+          schema: { type: string, format: uuid }
+          required: true
+      responses:
+        '200':
+          description: Deducted safely across backend globally.

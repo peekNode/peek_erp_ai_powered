@@ -1,0 +1,201 @@
+# Peek ERP AI - local development stack
+# Usage:  docker compose up --build
+#
+#   Frontend (Next.js)     http://localhost:3000
+#   API Gateway            http://localhost:8000
+#   core-system            http://localhost:3001
+#   core-business          http://localhost:3002
+#   notification           http://localhost:3003
+#   RabbitMQ UI            http://localhost:15672
+#   Postgres               localhost:${POSTGRES_HOST_PORT:-5433}
+
+name: peek-erp-ai
+
+x-backend: &backend
+  build:
+    context: ./peek_erp_system_backend
+    dockerfile: ../docker/backend.Dockerfile
+  image: peek-erp-ai-backend:dev
+  restart: unless-stopped
+  depends_on:
+    postgres:
+      condition: service_healthy
+    rabbitmq:
+      condition: service_healthy
+
+x-backend-env: &backend-env
+  NODE_ENV: development
+  DB_HOST: postgres
+  DB_PORT: 5432
+  DB_USER: ${POSTGRES_USER}
+  DB_PASSWORD: ${POSTGRES_PASSWORD}
+  RABBITMQ_URL: amqp://${RABBITMQ_USER}:${RABBITMQ_PASSWORD}@rabbitmq:5672
+  JWT_SECRET: ${JWT_SECRET}
+  JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET}
+  JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET}
+  JWT_ACCESS_EXPIRES_IN: ${JWT_ACCESS_EXPIRES_IN}
+  JWT_REFRESH_EXPIRES_IN: ${JWT_REFRESH_EXPIRES_IN}
+  GATEWAY_SECRET: ${GATEWAY_SECRET}
+  NOTIFICATION_SERVICE_URL: http://notification:3003
+  NOTIFICATION_SERVICE_HOST: notification
+  NOTIFICATION_SERVICE_PORT: 3003
+  CORE_SYSTEM_URL: http://core-system:3001
+  # used by the gateway subscription guard and core-business settings cache
+  CORE_SYSTEM_HOST: core-system
+  CORE_SYSTEM_PORT: 3001
+  FRONTEND_ORIGIN: http://localhost:3000
+  CORE_BUSINESS_URL: http://core-business:3002
+  # nodemon -L polls, needed for file changes from a Windows bind mount
+  CHOKIDAR_USEPOLLING: "true"
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    # parallel queries on a year of trading need more than Docker's default 64 MB
+    shm_size: 1gb
+    command: >
+      postgres -c shared_buffers=768MB -c effective_cache_size=2GB -c work_mem=48MB
+               -c maintenance_work_mem=256MB -c random_page_cost=1.1 -c max_wal_size=3GB
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: postgres
+    ports:
+      - "${POSTGRES_HOST_PORT:-5433}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./docker/postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 60s
+
+  rabbitmq:
+    image: rabbitmq:3.13-management-alpine
+    restart: unless-stopped
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD}
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "check_port_connectivity"]
+      interval: 10s
+      timeout: 10s
+      retries: 20
+      start_period: 60s
+
+  core-system:
+    <<: *backend
+    environment:
+      <<: *backend-env
+      PORT: 3001
+      DB_NAME: peek_erp_core_system
+      # permission catalog for the seeders (the backend keeps its own copy outside git)
+      PERMISSIONS_CSV_PATH: /app/docker/seed/permissions.csv
+    # Migrate (+ seed on an empty DB), then start with hot reload
+    command: >
+      sh -c "sh /app/docker/core-system-init.sh &&
+             npx nodemon -L -P 1000 --watch apps/core-system/src apps/core-system/src/server.js"
+    ports:
+      - "3001:3001"
+    volumes:
+      - ./peek_erp_system_backend/apps/core-system/src:/app/apps/core-system/src
+      - ./docker/core-system-init.sh:/app/docker/core-system-init.sh:ro
+      - ./docker/seed:/app/docker/seed:ro
+      - ./peek_erp_system_backend/scripts/seed-settings-direct.js:/app/scripts/seed-settings-direct.js:ro
+      # uploaded customer-display images (would be lost on container recreate)
+      - core_system_uploads:/app/uploads
+
+  core-business:
+    <<: *backend
+    environment:
+      <<: *backend-env
+      PORT: 3002
+      DB_NAME: peek_erp_core_business
+      # AI assistant (all optional, see .env.example)
+      AI_PROVIDER: ${AI_PROVIDER:-}
+      AI_MODEL: ${AI_MODEL:-}
+      AI_MODEL_LITE: ${AI_MODEL_LITE:-}
+      AI_RETENTION_DAYS: ${AI_RETENTION_DAYS:-180}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      ENCRYPTION_KEY: ${ENCRYPTION_KEY:-} # encrypts the AI keys of businesses
+    extra_hosts:
+      - host.docker.internal:host-gateway # reach Ollama on this computer, also on Linux
+    command: npx nodemon -L -P 1000 --watch apps/core-business/src apps/core-business/src/server.js
+    ports:
+      - "3002:3002"
+    volumes:
+      - ./peek_erp_system_backend/apps/core-business/src:/app/apps/core-business/src
+
+  notification:
+    <<: *backend
+    environment:
+      <<: *backend-env
+      PORT: 3003
+      DB_NAME: peek_erp_notification
+      ENCRYPTION_KEY: ${ENCRYPTION_KEY}
+    command: npx nodemon -L -P 1000 --watch apps/notification/src apps/notification/src/server.js
+    ports:
+      - "3003:3003"
+    volumes:
+      - ./peek_erp_system_backend/apps/notification/src:/app/apps/notification/src
+
+  api-gateway:
+    <<: *backend
+    environment:
+      <<: *backend-env
+      PORT: 8000
+      CORE_SYSTEM_OPENAPI_URL: http://core-system:3001/docs-json
+      CORE_BUSINESS_OPENAPI_URL: http://core-business:3002/docs-json
+      NOTIFICATION_OPENAPI_URL: http://notification:3003/docs-json
+    command: npx nodemon -L -P 1000 --watch apps/api-gateway/src apps/api-gateway/src/server.js
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./peek_erp_system_backend/apps/api-gateway/src:/app/apps/api-gateway/src
+    depends_on:
+      core-system:
+        condition: service_started
+      core-business:
+        condition: service_started
+      notification:
+        condition: service_started
+      rabbitmq:
+        condition: service_healthy
+
+  frontend:
+    build:
+      context: ./peek_erp_system_frontend
+      dockerfile: ../docker/frontend.Dockerfile
+    image: peek-erp-ai-frontend:dev
+    restart: unless-stopped
+    environment:
+      NODE_ENV: development
+      # next.config.ts rewrites /api/v1/* to this URL (server side, inside the docker network)
+      API_GATEWAY_URL: http://api-gateway:8000
+      WATCHPACK_POLLING: "1000"
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./peek_erp_system_frontend:/app
+      - /app/node_modules
+      - /app/.next
+    depends_on:
+      - api-gateway
+
+volumes:
+  postgres_data:
+  rabbitmq_data:
+  core_system_uploads:

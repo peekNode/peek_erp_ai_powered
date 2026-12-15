@@ -1,0 +1,115 @@
+{
+  "info": {
+    "name": "Enterprise Notification Service",
+    "description": "API collection for the scalable multi-channel notification service.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Send Notification (To Branch)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{jwt_token}}",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"title\": \"Branch Alert\",\n  \"message\": \"Inventory low\",\n  \"channels\": [\"sms\", \"push\"],\n  \"target\": {\n    \"branch_uuid\": \"123e4567-e89b-12d3-a456-426614174000\"\n  }\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/send",
+          "host": ["{{base_url}}"],
+          "path": ["send"]
+        }
+      }
+    },
+    {
+      "name": "Send Notification (To Specific User)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{jwt_token}}",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"title\": \"Welcome\",\n  \"message\": \"Hello User\",\n  \"channels\": [\"push\"],\n  \"target\": {\n    \"user_uuid\": \"123e4567-e89b-12d3-a456-426614174001\"\n  }\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/send",
+          "host": ["{{base_url}}"],
+          "path": ["send"]
+        }
+      }
+    },
+    {
+      "name": "Get Notification Logs",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{jwt_token}}",
+            "type": "text"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/logs?status=pending",
+          "host": ["{{base_url}}"],
+          "path": ["logs"],
+          "query": [
+            {
+              "key": "status",
+              "value": "pending"
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [""]
+      }
+    },
+    {
+      "listen": "test",
+      "script": {
+        "type": "text/javascript",
+        "exec": [""]
+      }
+    }
+  ],
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://localhost:6000/api/v1/notifications",
+      "type": "string"
+    },
+    {
+      "key": "jwt_token",
+      "value": "insert_test_jwt_here",
+      "type": "string"
+    }
+  ]
+}

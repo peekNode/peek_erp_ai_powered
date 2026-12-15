@@ -1,0 +1,153 @@
+openapi: 3.0.0
+info:
+  title: Finance Module (Core Business)
+  version: 1.0.0
+
+tags:
+  - name: Banks
+    description: Core bank container logic and read-only balance mapping.
+  - name: Ledger Transactions
+    description: Direct manual transaction commands mapping to internal Cash/Bank flows.
+  - name: Credits
+    description: Receivables and Payables management with settlement automation.
+  - name: Cheques
+    description: State tracked banking promises linking clearance inherently to Ledgers.
+
+paths:
+  /banks:
+    post:
+      tags: [Banks]
+      summary: Register a new Bank account
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                bank_code: { type: string }
+                account_number: { type: string }
+                account_holder_name: { type: string }
+                bank_name: { type: string }
+                account_type: { type: string, enum: [savings, current, corporate, other] }
+      responses:
+        '201':
+          description: Created
+    get:
+      tags: [Banks]
+      summary: Retrieve all banks and their automatically locked computed balances.
+      responses:
+        '200':
+          description: OK
+
+  /transactions/bank:
+    post:
+      tags: [Ledger Transactions]
+      summary: Record an abstracted bank flow
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [bank_uuid, transaction_type, amount]
+              properties:
+                bank_uuid: { type: string, format: uuid }
+                transaction_type: { type: string, enum: [credit, debit] }
+                amount: { type: number, format: float }
+                reference_type: { type: string }
+                reference_uuid: { type: string, format: uuid }
+                reason: { type: string }
+      responses:
+        '201':
+          description: Logged safely under row lock.
+        '400':
+          description: Rejection for Negative Balance constraint overrides.
+    get:
+      tags: [Ledger Transactions]
+      summary: Retrieves bank transactions securely.
+      responses:
+        '200':
+          description: OK
+
+  /credits:
+    post:
+      tags: [Credits]
+      summary: Create new Accounts Payable or Receivable
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                credit_code: { type: string }
+                credit_type: { type: string, enum: [payable, receivable] }
+                amount: { type: number, format: float }
+                connected_party_type: { type: string, enum: [supplier, customer, other] }
+                connected_party_uuid: { type: string, format: uuid }
+                start_date: { type: string, format: date }
+                due_date: { type: string, format: date }
+      responses:
+        '201':
+          description: Created
+    get:
+      tags: [Credits]
+      responses:
+        '200':
+          description: List of active debts with computed statuses.
+
+  /credits/{id}/payments:
+    post:
+      tags: [Credits]
+      summary: Register Payment
+      description: Safely maps payment amount across credit boundary logic to bank/cash processor flows natively inside single atomic bounds.
+      parameters:
+        - name: id
+          in: path
+          schema: { type: string, format: uuid }
+          required: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                amount: { type: number, format: float }
+                ledger_type: { type: string, enum: [bank, cash] }
+                bank_uuid: { type: string, format: uuid }
+      responses:
+        '201':
+          description: Handled successfully
+        '400':
+          description: Rejects overpayments directly.
+
+  /cheques:
+    post:
+      tags: [Cheques]
+      summary: Issue generic Cheque
+      responses:
+        '201':
+          description: Issued
+
+  /cheques/{id}/status:
+    put:
+      tags: [Cheques]
+      summary: Bounce or Clear cheque routing through internal processors natively.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                status: { type: string, enum: [cleared, bounced, cancelled] }
+      responses:
+        '200':
+          description: OK

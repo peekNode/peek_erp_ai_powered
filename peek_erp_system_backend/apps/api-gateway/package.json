@@ -1,0 +1,35 @@
+{
+  "name": "api-gateway",
+  "version": "1.0.0",
+  "type": "commonjs",
+  "main": "src/server.js",
+  "_moduleAliases": {
+    "@peek/shared-logger": "../../packages/shared-logger",
+    "@peek/shared-messaging": "node_modules/@peek/shared-messaging"
+  },
+  "scripts": {
+    "dev": "nodemon src/server.js",
+    "start": "node src/server.js"
+  },
+  "dependencies": {
+    "amqplib": "^0.10.9",
+    "axios": "^1.13.6",
+    "cors": "^2.8.6",
+    "express": "^5.2.1",
+    "express-rate-limit": "^8.3.1",
+    "helmet": "^8.1.0",
+    "http-proxy-middleware": "^3.0.5",
+    "jsonwebtoken": "^9.0.2",
+    "jwks-rsa": "^4.0.1",
+    "module-alias": "^2.3.4",
+    "nodemon": "^3.1.14",
+    "rate-limit-redis": "^4.3.1",
+    "redis": "^5.11.0",
+    "shared-messaging": "file:../../packages/shared-messaging",
+    "swagger-jsdoc": "^6.2.8",
+    "swagger-ui-express": "^5.0.1"
+  },
+  "devDependencies": {
+    "dotenv": "^17.3.1"
+  }
+}

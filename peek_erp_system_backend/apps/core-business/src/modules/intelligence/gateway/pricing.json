@@ -1,0 +1,10 @@
+{
+  "_note": "USD per 1M tokens [input, cached input, output], provider list prices checked December 2026. Used for the cost estimate only; unknown models are logged without a cost.",
+  "gpt-6.3-astra": [8, 0.4, 40],
+  "gpt-6.2-sol": [2, 0.1, 10],
+  "gpt-6.1-terra": [1, 0.05, 5],
+  "gpt-6-luna": [0.1, 0.01, 0.5],
+  "claude-opus-5-5": [4, 0.2, 20],
+  "claude-sonnet-5-5": [2, 0.1, 10],
+  "claude-haiku-5-5": [0.1, 0.01, 0.5]
+}

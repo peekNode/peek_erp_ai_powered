@@ -1,0 +1,242 @@
+openapi: 3.0.0
+info:
+  title: Sales Orchestration Engine — core-business
+  version: 1.0.0
+  description: |
+    POS-grade sales system that atomically orchestrates:
+    Inventory (stock deduction/reversal), Finance (cash/bank/credit payments),
+    Analytics (daily metrics), and Loyalty (earn/redeem points).
+
+tags:
+  - name: Sales
+    description: Sale creation and listing
+  - name: Sales Returns
+    description: Return lifecycle — create (pending) → approve/reject
+
+# ── Security ──────────────────────────────────────────────────────────────────
+components:
+  securitySchemes:
+    GatewaySecret:
+      type: apiKey
+      in: header
+      name: x-gateway-secret
+    BearerAuth:
+      type: http
+      scheme: bearer
+  schemas:
+    SalesItem:
+      type: object
+      required: [stock_uuid, quantity, selling_price]
+      properties:
+        stock_uuid:
+          type: string
+          format: uuid
+          description: Inventory batch UUID — deduction is batch-based
+        quantity:
+          type: number
+          minimum: 0.01
+        selling_price:
+          type: number
+          minimum: 0.01
+        discount_per_unit:
+          type: number
+          default: 0
+
+    ReturnItem:
+      type: object
+      required: [product_id, quantity, unit_price, return_reason, condition_status]
+      properties:
+        product_id:
+          type: string
+          format: uuid
+        quantity:
+          type: number
+          minimum: 0.01
+        unit_price:
+          type: number
+        return_reason:
+          type: string
+          minLength: 3
+        condition_status:
+          type: string
+          enum: [good, damaged, expired, defective]
+
+security:
+  - GatewaySecret: []
+  - BearerAuth: []
+
+# ── Paths ─────────────────────────────────────────────────────────────────────
+paths:
+  /sales:
+    post:
+      tags: [Sales]
+      summary: 'Create & Complete a Sale (CRITICAL — full orchestration)'
+      description: |
+        Atomically orchestrates within one DB transaction:
+        1. Stock batch deduction (OUT StockMovement per item)
+        2. Payment processing (cash → CashTransaction, bank → BankTransaction, credit → Credit)
+        3. Loyalty point earning (if customer_uuid present)
+        4. Analytics update (total_sales_amount, total_orders_count, etc.)
+
+        **If any step fails, the entire transaction rolls back.**
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [sales_no, payment_method, items]
+              properties:
+                sales_no:
+                  type: string
+                  description: Unique sale reference number
+                customer_uuid:
+                  type: string
+                  format: uuid
+                  description: 'Null for walk-in customers — loyalty skipped if null'
+                payment_method:
+                  type: string
+                  enum: [cash, bank, credit]
+                bank_uuid:
+                  type: string
+                  format: uuid
+                  description: 'Required when payment_method = bank'
+                redeemed_points:
+                  type: integer
+                  minimum: 0
+                  description: Loyalty points to redeem before completing the sale
+                sold_at:
+                  type: string
+                  format: date-time
+                items:
+                  type: array
+                  minItems: 1
+                  items:
+                    $ref: '#/components/schemas/SalesItem'
+      responses:
+        '201':
+          description: Sale completed. All downstream modules updated.
+        '400':
+          description: Validation error or insufficient stock / points.
+        '403':
+          description: Missing or invalid x-gateway-secret header.
+        '500':
+          description: Internal error — entire transaction rolled back.
+
+    get:
+      tags: [Sales]
+      summary: List sales with filters and pagination
+      parameters:
+        - in: query
+          name: page
+          schema: { type: integer, default: 1 }
+        - in: query
+          name: limit
+          schema: { type: integer, default: 10, maximum: 100 }
+        - in: query
+          name: customer_uuid
+          schema: { type: string, format: uuid }
+        - in: query
+          name: status
+          schema:
+            type: string
+            enum: [draft, completed, cancelled, returned, partially_returned]
+        - in: query
+          name: start_date
+          schema: { type: string, format: date }
+        - in: query
+          name: end_date
+          schema: { type: string, format: date }
+      responses:
+        '200':
+          description: Paginated list of sales.
+
+  /sales/{id}:
+    get:
+      tags: [Sales]
+      summary: Get a single sale with all items
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Sale record with items.
+        '404':
+          description: Sale not found.
+
+  /sales/returns:
+    post:
+      tags: [Sales Returns]
+      summary: Create a pending return (no side effects yet)
+      description: |
+        Creates a SalesReturn in `pending` state.
+        **No stock, finance, or analytics changes happen here.**
+        Effects are deferred to the approval endpoint.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [sales_return_code, sales_uuid, refund_method, items]
+              properties:
+                sales_return_code:
+                  type: string
+                sales_uuid:
+                  type: string
+                  format: uuid
+                customer_uuid:
+                  type: string
+                  format: uuid
+                  description: 'Null for walk-in'
+                refund_method:
+                  type: string
+                  enum: [cash, bank_transfer, credit_note, wallet]
+                items:
+                  type: array
+                  minItems: 1
+                  items:
+                    $ref: '#/components/schemas/ReturnItem'
+      responses:
+        '201':
+          description: Return created. Awaiting approval.
+
+  /sales/returns/{id}/approve:
+    put:
+      tags: [Sales Returns]
+      summary: 'Approve return (CRITICAL — full reversal orchestration)'
+      description: |
+        Atomically reverses the original sale within one transaction:
+        1. StockMovement IN for each returned item
+        2. Refund processing (cash out, bank debit, credit note)
+        3. Analytics negative offset (reduces daily sales metrics)
+        4. Sale status updated (returned / partially_returned)
+
+        **Cannot be undone.**
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Return approved — stock, finance, analytics all updated.
+        '400':
+          description: Already approved/rejected, or return quantity exceeds original.
+
+  /sales/returns/{id}/reject:
+    put:
+      tags: [Sales Returns]
+      summary: Reject return — no downstream changes
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Return rejected. No stock or financial changes.
+        '400':
+          description: Return is not in pending state.

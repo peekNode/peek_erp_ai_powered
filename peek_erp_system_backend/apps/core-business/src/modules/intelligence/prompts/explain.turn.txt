@@ -1,0 +1,10 @@
+<context>
+today: {{today}}; currency: {{currency}}; period: {{period}}; branch: {{branch}}
+screen: {{screen}}
+{{about}}
+labels: {{labels}}
+</context>
+<data>
+{{data}}
+</data>
+{{language}}

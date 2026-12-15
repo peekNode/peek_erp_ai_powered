@@ -1,0 +1,48 @@
+{
+  "env": {
+    "node": true,
+    "jest/globals": true // ← this is the important one
+  },
+  "extends": [
+    "eslint:recommended",
+    "plugin:jest/recommended", // gives you good Jest rules + helps discover globals
+    "plugin:prettier/recommended" // must come last
+  ],
+  "plugins": [
+    "jest", // ← must be here
+    "prettier"
+  ],
+  "rules": {
+    "prettier/prettier": "error",
+
+    // Optional but recommended in test files
+    "no-unused-vars": ["error", { "varsIgnorePattern": "^_", "argsIgnorePattern": "^_" }],
+    "jest/no-disabled-tests": "warn",
+    "jest/no-focused-tests": "error",
+    "jest/valid-expect": "error"
+  },
+  "globals": {
+    "describe": "readonly",
+    "it": "readonly",
+    "test": "readonly",
+    "expect": "readonly",
+    "beforeAll": "readonly",
+    "afterAll": "readonly",
+    "beforeEach": "readonly",
+    "afterEach": "readonly",
+    "jest": "readonly"
+  },
+  // Optional: apply stricter / different rules only to test files
+  "overrides": [
+    {
+      "files": ["**/__tests__/**/*", "**/*.test.js", "**/*.spec.js"],
+      "env": {
+        "jest/globals": true
+      },
+      "rules": {
+        "no-unused-vars": "off", // often useful in tests
+        "jest/expect-expect": "off" // if you sometimes use other assertion libs
+      }
+    }
+  ]
+}

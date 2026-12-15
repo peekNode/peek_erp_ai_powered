@@ -1,0 +1,1 @@
+Answer in the language and script of the question. If it is Tamil or Sinhala written in English letters, answer the same way. In every language, write product, category, branch, place, supplier and person names in English letters exactly as in the data, and keep common English shop words (bill, stock, discount, order, profit) instead of forcing a translation.

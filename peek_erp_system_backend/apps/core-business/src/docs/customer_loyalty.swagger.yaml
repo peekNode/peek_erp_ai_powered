@@ -1,0 +1,168 @@
+openapi: 3.0.0
+info:
+  title: Customer & Loyalty Module (Core Business)
+  version: 1.0.0
+
+tags:
+  - name: Customers
+    description: Core relationship management and configuration operations natively chaining loyalty initializations.
+  - name: Loyalty Points
+    description: Aggregation of earned and redeemed loyalty structures explicitly mapped transactionally.
+
+paths:
+  /customers:
+    post:
+      tags: [Customers]
+      summary: Register a new Customer profile
+      description: Orchestrates an atomic dual-insert establishing the core account alongside an unpopulated `LoyaltyPoints` bound ledger.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [customer_code, name]
+              properties:
+                customer_code: { type: string }
+                name: { type: string }
+                email: { type: string, format: email }
+                phone: { type: string }
+                badge: { type: string }
+      responses:
+        '201':
+          description: Built successfully
+    get:
+      tags: [Customers]
+      summary: Comprehensive paginated list of customers
+      parameters:
+        - name: search
+          in: query
+          schema:
+            type: string
+          description: Universal wildcard matching code, names, and contact infos
+      responses:
+        '200':
+          description: OK
+
+  /customers/{id}:
+    get:
+      tags: [Customers]
+      summary: Retrieve specific customer config
+      parameters:
+        - name: id
+          in: path
+          schema: { type: string, format: uuid }
+          required: true
+      responses:
+        '200':
+          description: OK
+    put:
+      tags: [Customers]
+      summary: Rapidly rewrite allowed string configurations on an active customer.
+      parameters:
+        - name: id
+          in: path
+          schema: { type: string, format: uuid }
+          required: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name: { type: string }
+                email: { type: string }
+                badge: { type: string }
+      responses:
+        '200':
+          description: Done
+
+  /customers/loyalty/summary:
+    get:
+      tags: [Loyalty Points]
+      summary: Admin-level macroscopic readout of how many points are systematically earned vs spent globally
+      responses:
+        '200':
+          description: Summation OK
+
+  /customers/loyalty/{customer_uuid}:
+    get:
+      tags: [Loyalty Points]
+      summary: Find the explicit real-time balance for an active individual.
+      parameters:
+        - name: customer_uuid
+          in: path
+          schema: { type: string, format: uuid }
+          required: true
+      responses:
+        '200':
+          description: OK
+
+  /customers/loyalty/{customer_uuid}/earn:
+    post:
+      tags: [Loyalty Points]
+      summary: Run an Earn process
+      description: Hits the `LoyaltyProcessor` locking the balances mathematically executing positive logic tracing.
+      parameters:
+        - name: customer_uuid
+          in: path
+          schema: { type: string, format: uuid }
+          required: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [points, reason]
+              properties:
+                points: { type: integer, minimum: 1 }
+                reason: { type: string }
+                history_code:
+                  { type: string, description: 'Highly recommended for systemic idempotency' }
+      responses:
+        '201':
+          description: Points secured into history.
+
+  /customers/loyalty/{customer_uuid}/redeem:
+    post:
+      tags: [Loyalty Points]
+      summary: Extinguish an explicit Points Value
+      description: Validates `points_balance` internally against redemption targets throwing standard 400 Exceptions mapping strictly before saving natively to ledger history logs.
+      parameters:
+        - name: customer_uuid
+          in: path
+          schema: { type: string, format: uuid }
+          required: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [points, reason]
+              properties:
+                points: { type: integer, minimum: 1 }
+                reason: { type: string }
+      responses:
+        '201':
+          description: Extinguished completely.
+        '400':
+          description: Insufficient balances available safely returning APIError.
+
+  /customers/loyalty/{customer_uuid}/history:
+    get:
+      tags: [Loyalty Points]
+      summary: Readout tracing each movement in the immutable ledger list.
+      parameters:
+        - name: customer_uuid
+          in: path
+          schema: { type: string, format: uuid }
+          required: true
+        - name: transaction_type
+          in: query
+          schema: { type: string, enum: [earn, redeem] }
+      responses:
+        '200':
+          description: Paginated History logs.

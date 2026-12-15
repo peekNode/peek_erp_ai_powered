@@ -1,0 +1,34 @@
+-- Lookups the app does on every page. The models only define keys, which is fine for a small
+-- database but means full scans on a year of supermarket trading.
+CREATE INDEX IF NOT EXISTS ix_sales_items_sale ON sales_items (sales_uuid);
+CREATE INDEX IF NOT EXISTS ix_sales_items_stock ON sales_items (stock_uuid);
+CREATE INDEX IF NOT EXISTS ix_sales_items_product ON sales_items (product_uuid);
+CREATE INDEX IF NOT EXISTS ix_non_stock_items_sale ON non_stock_sale_items (sales_uuid);
+CREATE INDEX IF NOT EXISTS ix_sales_business_sold ON sales (business_id, sold_at DESC);
+CREATE INDEX IF NOT EXISTS ix_sales_branch_sold ON sales (branch_id, sold_at DESC);
+CREATE INDEX IF NOT EXISTS ix_sales_created ON sales (business_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS ix_sales_utc_day ON sales (branch_id, ((sold_at AT TIME ZONE 'UTC')::date));
+CREATE INDEX IF NOT EXISTS ix_sales_customer ON sales (customer_uuid);
+CREATE INDEX IF NOT EXISTS ix_sales_returns_sale ON sales_returns (sales_id);
+CREATE INDEX IF NOT EXISTS ix_sales_return_items_return ON sales_return_items (sales_return_id);
+CREATE INDEX IF NOT EXISTS ix_movements_created ON stock_movements (business_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS ix_movements_code ON stock_movements (business_id, movement_code);
+CREATE INDEX IF NOT EXISTS ix_movements_product ON stock_movements (product_uuid, created_at DESC);
+CREATE INDEX IF NOT EXISTS ix_movements_reference ON stock_movements (reference_uuid);
+CREATE INDEX IF NOT EXISTS ix_stocks_product_branch ON current_stocks (product_uuid, branch_id);
+CREATE INDEX IF NOT EXISTS ix_stocks_branch_available ON current_stocks (branch_id) WHERE available_quantity > 0;
+CREATE INDEX IF NOT EXISTS ix_purchase_items_purchase ON purchase_items (purchase_uuid);
+CREATE INDEX IF NOT EXISTS ix_purchase_items_product ON purchase_items (stock_uuid);
+CREATE INDEX IF NOT EXISTS ix_purchases_business_date ON purchases (business_id, purchased_at DESC);
+CREATE INDEX IF NOT EXISTS ix_purchases_supplier ON purchases (supplier_uuid);
+CREATE INDEX IF NOT EXISTS ix_cash_business_created ON cash_transactions (business_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS ix_cash_branch_utc_day ON cash_transactions (branch_id, ((created_at AT TIME ZONE 'UTC')::date));
+CREATE INDEX IF NOT EXISTS ix_bank_tx_business_created ON bank_transactions (business_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS ix_bank_tx_bank ON bank_transactions (bank_uuid);
+CREATE INDEX IF NOT EXISTS ix_bank_tx_branch_utc_day ON bank_transactions (branch_id, ((created_at AT TIME ZONE 'UTC')::date));
+CREATE INDEX IF NOT EXISTS ix_bank_tx_reference ON bank_transactions (reference_uuid);
+CREATE INDEX IF NOT EXISTS ix_credits_business ON credits (business_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS ix_credit_payments_credit ON credit_payments (credit_uuid);
+CREATE INDEX IF NOT EXISTS ix_loyalty_history_customer ON loyalty_points_history (customer_uuid, processed_at DESC);
+CREATE INDEX IF NOT EXISTS ix_loyalty_history_code ON loyalty_points_history (history_code);
+CREATE INDEX IF NOT EXISTS ix_adjustment_items_adjustment ON stock_adjustment_items (stock_adjustment_uuid);

@@ -1,0 +1,147 @@
+{
+  "overview.trend": {
+    "en": "Money from sales each day, and the profit left after all costs. Look at the direction over weeks, not at one day.",
+    "ta": "ஒவ்வொரு நாளும் விற்பனையில் வந்த பணமும், எல்லாச் செலவும் போக மீதி இலாபமும். ஒரு நாளைப் பார்க்காமல் சில வாரங்களின் போக்கைப் பாருங்கள்.",
+    "si": "දිනපතා විකුණුම් මුදල සහ සියලු වියදම් අඩු කළ පසු ඉතිරි ලාභය. එක දවසක් නොව සති කිහිපයක ගමන බලන්න."
+  },
+  "overview.branches": {
+    "en": "How much each branch sold in this period. A longer bar means more sales, not more profit.",
+    "ta": "இந்தக் காலத்தில் ஒவ்வொரு கிளையும் எவ்வளவு விற்றது. நீளமான கோடு அதிக விற்பனை, அதிக இலாபம் அல்ல.",
+    "si": "මේ කාලයේ එක් එක් ශාඛාව කොපමණ විකුණුවාද. දිග තීරුවක් කියන්නේ වැඩි විකුණුම්, වැඩි ලාභයක් නොවේ."
+  },
+  "sales.trend": {
+    "en": "Sales money and the number of bills over time. If money rises but bills do not, each customer is spending more.",
+    "ta": "காலப்போக்கில் விற்பனைப் பணமும் பில் எண்ணிக்கையும். பணம் கூடி பில் கூடவில்லை என்றால், ஒவ்வொரு வாடிக்கையாளரும் அதிகம் வாங்குகிறார்.",
+    "si": "කාලයත් සමඟ විකුණුම් මුදල සහ බිල් ගණන. මුදල වැඩි වී බිල් වැඩි නොවුණොත්, එක පාරිභෝගිකයෙක් වැඩිපුර මිලදී ගන්නවා."
+  },
+  "sales.categories": {
+    "en": "Which part of your sales comes from each group of products. If one group is very large, your shop depends on it.",
+    "ta": "உங்கள் விற்பனையில் ஒவ்வொரு பொருள் வகையின் பங்கு. ஒரு வகை மிகப் பெரியதாக இருந்தால், கடை அதை நம்பியுள்ளது.",
+    "si": "ඔබගේ විකුණුම්වලින් එක් එක් භාණ්ඩ වර්ගයේ කොටස. එක වර්ගයක් ඉතා විශාල නම්, කඩය එය මත රඳා පවතී."
+  },
+  "sales.top_products": {
+    "en": "The products that bring in the most money. Never let these run out.",
+    "ta": "அதிகப் பணம் தரும் பொருட்கள். இவை ஒருபோதும் முடிந்துவிடக் கூடாது.",
+    "si": "වැඩිම මුදලක් ගෙනෙන භාණ්ඩ. මේවා කිසි විටෙක අවසන් වෙන්න දෙන්න එපා."
+  },
+  "sales.slow_movers": {
+    "en": "Products that hardly sold in the last 30 days. They take shelf space and hold your money.",
+    "ta": "கடந்த 30 நாட்களில் மிகக் குறைவாக விற்ற பொருட்கள். இவை இடத்தையும் உங்கள் பணத்தையும் பிடித்து வைத்துள்ளன.",
+    "si": "පසුගිය දින 30 තුළ ඉතා අඩුවෙන් විකුණුණු භාණ්ඩ. මේවා රාක්ක ඉඩත් ඔබගේ මුදලුත් හිර කරගෙන ඉන්නවා."
+  },
+  "inventory.status": {
+    "en": "How many products are empty, low, fine or too many. Empty shelves lose sales, too much stock holds your money.",
+    "ta": "எத்தனை பொருட்கள் முடிந்துள்ளன, குறைவாக உள்ளன, சரியாக உள்ளன, அதிகமாக உள்ளன. காலி அலமாரி விற்பனையை இழக்கும், அதிக stock பணத்தை முடக்கும்.",
+    "si": "භාණ්ඩ කීයක් අවසන්ද, අඩුද, හරිද, වැඩිද යන්න. හිස් රාක්කවලින් විකුණුම් අහිමි වෙනවා, වැඩි stock නිසා මුදල් හිර වෙනවා."
+  },
+  "inventory.turnover": {
+    "en": "How many times the stock of a group was sold and filled again. A high number means goods move fast and stay fresh.",
+    "ta": "ஒரு வகையின் stock எத்தனை முறை விற்று மீண்டும் நிரப்பப்பட்டது. அதிக எண் என்றால் பொருட்கள் வேகமாக விற்கின்றன.",
+    "si": "වර්ගයක stock කී වතාවක් විකුණා නැවත පිරවූවාද. ඉහළ අගයක් කියන්නේ භාණ්ඩ ඉක්මනින් විකිණෙනවා."
+  },
+  "inventory.low_stock": {
+    "en": "Products that are empty or nearly empty. Order the ones that sell every day first.",
+    "ta": "முடிந்த அல்லது முடியப்போகும் பொருட்கள். தினமும் விற்பவற்றை முதலில் ஆர்டர் செய்யுங்கள்.",
+    "si": "අවසන් වූ හෝ අවසන් වීමට ආසන්න භාණ්ඩ. දිනපතා විකිණෙන ඒවා මුලින්ම ඇණවුම් කරන්න."
+  },
+  "inventory.dead_stock": {
+    "en": "Products nobody bought for 60 days, and how much of your money is in them.",
+    "ta": "60 நாட்களாக யாரும் வாங்காத பொருட்களும், அவற்றில் முடங்கிய உங்கள் பணமும்.",
+    "si": "දින 60ක් තිස්සේ කිසිවෙක් මිලදී නොගත් භාණ්ඩ සහ ඒවායේ හිරවී ඇති ඔබගේ මුදල."
+  },
+  "inventory.expiry_alerts": {
+    "en": "Products that expire within 30 days, and what they cost you. Sell the nearest date first.",
+    "ta": "30 நாட்களுக்குள் காலாவதியாகும் பொருட்களும் அவற்றின் விலையும். முதலில் காலாவதியாவதை முதலில் விற்றுவிடுங்கள்.",
+    "si": "දින 30ක් ඇතුළත කල් ඉකුත් වන භාණ්ඩ සහ ඒවායේ වියදම. ළඟම දිනය ඇති ඒවා මුලින් විකුණන්න."
+  },
+  "customers.segmentation": {
+    "en": "New customers against those who came back. A healthy shop has both: new faces, and people who return.",
+    "ta": "புதிய வாடிக்கையாளர்களும் மீண்டும் வந்தவர்களும். நல்ல கடைக்கு இருவரும் தேவை.",
+    "si": "අලුත් පාරිභෝගිකයන් සහ නැවත ආ අය. හොඳ කඩයකට දෙගොල්ලොම අවශ්‍යයි."
+  },
+  "customers.peak_hours": {
+    "en": "The hours with the most bills. Put more cashiers and full shelves at these times.",
+    "ta": "அதிக பில்கள் வரும் நேரங்கள். இந்த நேரங்களில் அதிக காசாளர்களும் நிரம்பிய அலமாரிகளும் இருக்கட்டும்.",
+    "si": "වැඩිම බිල් ඇති පැය. මේ වෙලාවට වැඩි කැෂියර්වරුන් සහ පිරුණු රාක්ක තියාගන්න."
+  },
+  "customers.top_customers": {
+    "en": "The customers who spend the most with you. Losing one of them costs more than losing many others.",
+    "ta": "உங்களிடம் அதிகம் செலவிடும் வாடிக்கையாளர்கள். இவர்களில் ஒருவரை இழப்பது பெரிய இழப்பு.",
+    "si": "ඔබ ළඟ වැඩිපුරම වියදම් කරන පාරිභෝගිකයන්. මෙයින් කෙනෙක් අහිමි වීම ලොකු පාඩුවක්."
+  },
+  "profit.trend": {
+    "en": "Sales money, what the goods cost you, and what is left between them. Rent and salaries are not taken off yet.",
+    "ta": "விற்பனைப் பணம், பொருட்களின் வாங்கிய விலை, இரண்டுக்கும் இடையில் மீதி. வாடகையும் சம்பளமும் இன்னும் கழிக்கப்படவில்லை.",
+    "si": "විකුණුම් මුදල, භාණ්ඩවල මිලදී ගත් වියදම, සහ ඒ අතර ඉතිරිය. කුලිය සහ වැටුප් තවම අඩු කර නැත."
+  },
+  "profit.by_category": {
+    "en": "Of every 100 you sell in a group, how much is left after paying for the goods. A higher bar earns more per sale.",
+    "ta": "ஒரு வகையில் 100 ரூபாய்க்கு விற்றால், பொருளின் விலை போக எவ்வளவு மீதி. உயரமான கோடு அதிக இலாபம்.",
+    "si": "වර්ගයකින් රුපියල් 100ක් විකුණුවොත්, භාණ්ඩයේ වියදම අඩු කළ පසු කීයක් ඉතිරිද. උස තීරුව වැඩි ලාභයක්."
+  },
+  "profit.by_product": {
+    "en": "What each product sold for, what it cost, and what you earned. A popular product can still earn very little.",
+    "ta": "ஒவ்வொரு பொருளும் எவ்வளவுக்கு விற்றது, அதன் விலை, நீங்கள் சம்பாதித்தது. அதிகம் விற்கும் பொருள் குறைந்த இலாபம் தரலாம்.",
+    "si": "එක් එක් භාණ්ඩය විකුණූ මුදල, එහි වියදම, සහ ඔබ උපයාගත් දේ. වැඩිපුර විකිණෙන භාණ්ඩයකින් අඩු ලාභයක් ලැබෙන්න පුළුවන්."
+  },
+  "suppliers.trend": {
+    "en": "How much you spent on buying goods over time. High days are big deliveries, not a loss.",
+    "ta": "பொருட்கள் வாங்க நீங்கள் செலவிட்ட பணம். உயர்ந்த நாட்கள் பெரிய டெலிவரிகள், நட்டம் அல்ல.",
+    "si": "භාණ්ඩ මිලදී ගැනීමට ඔබ වියදම් කළ මුදල. ඉහළ දින කියන්නේ ලොකු deliveries, පාඩුවක් නොවේ."
+  },
+  "suppliers.suppliers": {
+    "en": "Who you buy the most from. If one supplier is very large, ask for a better price and keep a second one ready.",
+    "ta": "நீங்கள் அதிகம் வாங்கும் சப்ளையர்கள். ஒருவரிடம் மிக அதிகம் வாங்கினால், நல்ல விலை கேளுங்கள், மாற்று சப்ளையரும் வைத்திருங்கள்.",
+    "si": "ඔබ වැඩිපුරම මිලදී ගන්නේ කාගෙන්ද. එක සැපයුම්කරුවෙක් ඉතා විශාල නම්, හොඳ මිලක් ඉල්ලන්න, දෙවැනි කෙනෙකුත් තියාගන්න."
+  },
+  "basket.pairs": {
+    "en": "Products that customers really buy together, more often than by chance. Put them side by side or sell them as a pack.",
+    "ta": "வாடிக்கையாளர்கள் உண்மையிலேயே சேர்த்து வாங்கும் பொருட்கள், தற்செயலாக அல்ல. அவற்றை அருகருகே வையுங்கள் அல்லது ஒன்றாக விற்றுவிடுங்கள்.",
+    "si": "පාරිභෝගිකයන් ඇත්තටම එකට මිලදී ගන්නා භාණ්ඩ, අහම්බෙන් නොවේ. ඒවා ළඟින් තබන්න, නැත්නම් pack එකක් ලෙස විකුණන්න."
+  },
+  "basket.categories": {
+    "en": "Groups of products that are often on the same bill. It helps to decide which shelves stand near each other.",
+    "ta": "ஒரே பில்லில் அடிக்கடி வரும் பொருள் வகைகள். எந்த அலமாரிகள் அருகருகே இருக்க வேண்டும் என்று முடிவு செய்ய உதவும்.",
+    "si": "එකම බිලේ නිතර තිබෙන භාණ්ඩ වර්ග. කුමන රාක්ක ළඟින් තියන්නද කියා තීරණය කරන්න උදව් වෙනවා."
+  },
+  "basket.till": {
+    "en": "Products the cashier added from the suggestion box on the bill, and how much was sold that way.",
+    "ta": "பில் திரையின் பரிந்துரைப் பெட்டியிலிருந்து காசாளர் சேர்த்த பொருட்களும், அதன் விற்பனையும்.",
+    "si": "බිල්පත් තිරයේ යෝජනා කොටුවෙන් කැෂියර් එකතු කළ භාණ්ඩ සහ ඒවායේ විකුණුම්."
+  },
+  "transactions.trend": {
+    "en": "How many bills you made each day. It shows how busy the shop was, not how much money came in.",
+    "ta": "ஒவ்வொரு நாளும் எத்தனை பில்கள். கடை எவ்வளவு பரபரப்பாக இருந்தது என்று காட்டும், பணத்தை அல்ல.",
+    "si": "දිනකට බිල් කීයක්ද. කඩය කොතරම් කාර්යබහුලද කියා පෙන්වයි, මුදල නොවේ."
+  },
+  "transactions.payment_methods": {
+    "en": "How customers pay. Credit sales are not money in your hand until they are paid.",
+    "ta": "வாடிக்கையாளர்கள் எப்படிப் பணம் செலுத்துகிறார்கள். கடன் விற்பனை, பணம் வரும் வரை உங்கள் கையில் இல்லை.",
+    "si": "පාරිභෝගිකයන් ගෙවන ආකාරය. ණයට විකුණූ දේ, ගෙවන තුරු ඔබේ අතේ මුදල් නොවේ."
+  },
+  "time.by_hour": {
+    "en": "Bills and money for each hour of the day. Use it to plan staff, breaks and filling the shelves.",
+    "ta": "நாளின் ஒவ்வொரு மணி நேரத்துக்கும் பில்களும் பணமும். ஊழியர், இடைவேளை, அலமாரி நிரப்புதல் ஆகியவற்றைத் திட்டமிடப் பயன்படுத்துங்கள்.",
+    "si": "දවසේ එක් එක් පැයට බිල් සහ මුදල. සේවකයන්, විවේක සහ රාක්ක පිරවීම සැලසුම් කරන්න මෙය භාවිත කරන්න."
+  },
+  "time.seasonal": {
+    "en": "Sales of each month over the past year. High months usually return: order more before them.",
+    "ta": "கடந்த ஆண்டின் ஒவ்வொரு மாத விற்பனை. உயர்ந்த மாதங்கள் பெரும்பாலும் மீண்டும் வரும், அதற்கு முன் அதிகம் ஆர்டர் செய்யுங்கள்.",
+    "si": "පසුගිය වසරේ එක් එක් මාසයේ විකුණුම්. ඉහළ මාස බොහෝ විට නැවත එනවා, ඊට කලින් වැඩිපුර ඇණවුම් කරන්න."
+  },
+  "pricing.products": {
+    "en": "How much you add to the buying price, against how much the product sells. A small addition on a fast seller may allow a small price rise.",
+    "ta": "வாங்கும் விலையின் மேல் நீங்கள் சேர்ப்பதும், பொருள் எவ்வளவு விற்கிறது என்பதும். வேகமாக விற்கும் பொருளில் குறைவாகச் சேர்த்திருந்தால், விலையைச் சற்று உயர்த்தலாம்.",
+    "si": "මිලදී ගත් මිලට ඔබ එකතු කරන ප්‍රමාණය සහ භාණ්ඩය විකිණෙන ප්‍රමාණය. ඉක්මනින් විකිණෙන භාණ්ඩයකට අඩුවෙන් එකතු කර ඇත්නම්, මිල ටිකක් වැඩි කළ හැක."
+  },
+  "discounts.trend": {
+    "en": "Sales, and how much was given away as discounts. A discount is only worth it when it brings enough extra sales.",
+    "ta": "விற்பனையும், தள்ளுபடியாகக் கொடுத்த பணமும். போதுமான கூடுதல் விற்பனை வந்தால் மட்டுமே தள்ளுபடி பயனுள்ளது.",
+    "si": "විකුණුම් සහ වට්ටම් ලෙස දුන් මුදල. ප්‍රමාණවත් අමතර විකුණුම් ලැබුණොත් පමණක් වට්ටමක් වටිනවා."
+  },
+  "forecast.products": {
+    "en": "An estimate of what you will sell in the next 30 days, from the recent daily average. Holidays and offers are not included.",
+    "ta": "சமீபத்திய தினசரி சராசரியின்படி அடுத்த 30 நாட்களில் விற்கக்கூடிய அளவின் மதிப்பீடு. விடுமுறைகளும் சலுகைகளும் சேர்க்கப்படவில்லை.",
+    "si": "මෑත දෛනික සාමාන්‍යය අනුව ඉදිරි දින 30 තුළ විකිණෙන ප්‍රමාණයේ ඇස්තමේන්තුවක්. නිවාඩු දින සහ දීමනා ඇතුළත් නැත."
+  }
+}

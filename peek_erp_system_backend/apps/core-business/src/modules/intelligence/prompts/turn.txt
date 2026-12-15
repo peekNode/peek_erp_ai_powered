@@ -1,0 +1,9 @@
+<context>
+now: {{now}} ({{timezone}}); currency: {{currency}}; business: {{business}}; user role: {{role}}
+branches this user may see: {{branches}}
+{{focus}}
+</context>
+{{data}}
+{{style}} {{language}}
+
+Question: {{question}}
