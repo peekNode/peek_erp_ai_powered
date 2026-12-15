@@ -20,7 +20,7 @@ Something happens (event), a template gives the text, and one message per person
 erDiagram
   notification_templates {
     uuid uuid PK
-    varchar name UK
+    varchar name
     enum type
   }
   notification_templates |o--o{ notification_events : "template_id"
@@ -57,7 +57,7 @@ Texts with placeholders.
 | Column | Type | Required | Key / link | Meaning |
 |---|---|---|---|---|
 | `uuid` | uuid | yes | **PK** | Unique id |
-| `name` | varchar(255) | yes | unique | Name |
+| `name` | varchar(255) | yes |  | Name |
 | `type` | enum | yes |  | Channel: `email`, `sms`, `push` |
 | `subject_template` | varchar(255) |  |  | Subject |
 | `body_template` | text | yes |  | Text |
@@ -92,7 +92,7 @@ Messages in the app (the bell).
 | Column | Type | Required | Key / link | Meaning |
 |---|---|---|---|---|
 | `uuid` | uuid | yes | **PK** | Unique id |
-| `notification_id` | varchar(50) | yes | unique | Readable number |
+| `notification_id` | varchar(50) | yes |  | Readable number |
 | `event_id` | uuid | yes | → [notification_events](#notification_events), blocks deleting | The event that caused it |
 | `user_id` | uuid | yes | ⇢ [users](core-system.md#users) | The user |
 | `device_token` | varchar(255) | yes |  | Receiving device |
@@ -110,7 +110,7 @@ Messages in the app (the bell).
 
 Standard columns: `created_at`, `updated_at`, `deleted_at`
 
-Indexes: `(created_at)` · `(device_token)` · unique `(notification_id)` · `(notification_id)` · `(notification_id, event_id)` · `(status)` · `(user_id)` · `(user_id, status)`
+Indexes: `(created_at)` · `(device_token)` · `(notification_id)` · unique `(notification_id)` · `(notification_id, event_id)` · `(status)` · `(user_id)` · `(user_id, status)`
 
 #### email_notifications
 
@@ -119,7 +119,7 @@ Emails.
 | Column | Type | Required | Key / link | Meaning |
 |---|---|---|---|---|
 | `uuid` | uuid | yes | **PK** | Unique id |
-| `notification_id` | varchar(50) | yes | unique | Readable number |
+| `notification_id` | varchar(50) | yes |  | Readable number |
 | `event_id` | uuid | yes | → [notification_events](#notification_events), blocks deleting | The event that caused it |
 | `user_id` | uuid | yes | ⇢ [users](core-system.md#users) | The user |
 | `to_email` | varchar(255) | yes |  | Receiver |
@@ -139,7 +139,7 @@ Emails.
 
 Standard columns: `created_at`, `updated_at`, `deleted_at`
 
-Indexes: `(created_at)` · unique `(notification_id)` · `(notification_id)` · `(notification_id, event_id)` · `(status)` · `(to_email)` · `(user_id)` · `(user_id, status)`
+Indexes: `(created_at)` · `(notification_id)` · unique `(notification_id)` · `(notification_id, event_id)` · `(status)` · `(to_email)` · `(user_id)` · `(user_id, status)`
 
 #### sms_notifications
 
@@ -148,7 +148,7 @@ Text messages.
 | Column | Type | Required | Key / link | Meaning |
 |---|---|---|---|---|
 | `uuid` | uuid | yes | **PK** | Unique id |
-| `notification_id` | varchar(50) | yes | unique | Readable number |
+| `notification_id` | varchar(50) | yes |  | Readable number |
 | `event_id` | uuid | yes | → [notification_events](#notification_events), blocks deleting | The event that caused it |
 | `user_id` | uuid | yes | ⇢ [users](core-system.md#users) | The user |
 | `phone_number` | varchar(255) | yes |  | Receiver |
@@ -165,4 +165,4 @@ Text messages.
 
 Standard columns: `created_at`, `updated_at`, `deleted_at`
 
-Indexes: `(created_at)` · unique `(notification_id)` · `(notification_id)` · `(notification_id, event_id)` · `(phone_number)` · `(status)` · `(user_id, status)`
+Indexes: `(created_at)` · `(notification_id)` · unique `(notification_id)` · `(notification_id, event_id)` · `(phone_number)` · `(status)` · `(user_id, status)`

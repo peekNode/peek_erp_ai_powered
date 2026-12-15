@@ -116,6 +116,9 @@ const CORE_BUSINESS = {
       credits: ['Money still to be paid, by or to the business.', 'credit_code: Readable number; credit_type: Who owes; status: `active`, `partially_paid` or `settled`'],
       credit_payments: ['Payments on a credit. The open amount is the credit less its payments.', 'payment_code: Readable number; credit_uuid: The credit; paid_by: Who paid; received_by: User who took the money; paid_at: When'],
     } },
+    { title: 'Numbers', tables: {
+      number_counters: ['The last number given out, per business and kind of record. Makes `SAL-0001`, `SAL-0002` and so on.', 'prefix: Kind of record, such as `SAL` or `PO`; last_number: Last number; there is no highest one'],
+    } },
   ],
   // column → [table, condition]. Checked against the demo data with no mismatch.
   links: {

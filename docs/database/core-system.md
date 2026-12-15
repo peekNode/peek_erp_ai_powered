@@ -42,7 +42,7 @@ erDiagram
   business |o--o{ users : "business_uuid"
   users {
     uuid uuid PK
-    varchar user_code UK
+    varchar user_code
     enum account_type
     enum status
     uuid business_uuid FK
@@ -132,7 +132,7 @@ A shop, warehouse or office of a business.
 
 Standard columns: `created_by`, `updated_by`, `deleted_by`, `created_at`, `updated_at`, `deleted_at`
 
-Indexes: unique `(branch_code)` · `(branch_code)` · `(business_uuid)` · `(business_uuid, status)` · `(status)`
+Indexes: `(branch_code)` · unique `(branch_code)` · `(business_uuid)` · `(business_uuid, status)` · `(status)`
 
 #### users
 
@@ -141,9 +141,9 @@ A person who can log in. Passwords are in `user_security`.
 | Column | Type | Required | Key / link | Meaning |
 |---|---|---|---|---|
 | `uuid` | uuid | yes | **PK** | Unique id |
-| `user_code` | varchar(30) | yes | unique | Readable number |
-| `username` | varchar(50) | yes | unique | Login name |
-| `email` | varchar(150) | yes | unique | Email address |
+| `user_code` | varchar(30) | yes |  | Readable number |
+| `username` | varchar(50) | yes |  | Login name |
+| `email` | varchar(150) | yes |  | Email address |
 | `first_name` | varchar(100) | yes |  | First name |
 | `last_name` | varchar(100) | yes |  | Last name |
 | `account_type` | enum | yes |  | Kind of account: `internal`, `external`, `system` |
@@ -180,7 +180,7 @@ Login secrets and lockout of one user. Never shown in the app.
 
 Standard columns: `created_by`, `updated_by`, `deleted_by`, `created_at`, `updated_at`, `deleted_at`
 
-Indexes: `(failed_login_count)` · `(lockout_until)` · `(password_change_required)` · `(two_factor_enabled)` · unique `(user_uuid)` · `(user_uuid)`
+Indexes: `(failed_login_count)` · `(lockout_until)` · `(password_change_required)` · `(two_factor_enabled)` · `(user_uuid)` · unique `(user_uuid)`
 
 #### tokens
 
@@ -384,7 +384,7 @@ A named bundle of permissions, to give several at once.
 
 Standard columns: `created_at`, `updated_at`, `deleted_at`
 
-Indexes: `(name)` · unique `(name)`
+Indexes: unique `(name)` · `(name)`
 
 #### group_permissions
 
@@ -398,7 +398,7 @@ Permissions in a bundle.
 
 Standard columns: `created_at`, `updated_at`, `deleted_at`
 
-Indexes: `(group_uuid)` · unique `(group_uuid, permission_uuid)` · `(group_uuid, permission_uuid)` · `(permission_uuid)`
+Indexes: `(group_uuid)` · `(group_uuid, permission_uuid)` · unique `(group_uuid, permission_uuid)` · `(permission_uuid)`
 
 #### role_groups
 
@@ -412,7 +412,7 @@ Bundles given to a role.
 
 Standard columns: `created_at`, `updated_at`, `deleted_at`
 
-Indexes: `(group_uuid)` · `(role_uuid)` · unique `(role_uuid, group_uuid)` · `(role_uuid, group_uuid)`
+Indexes: `(group_uuid)` · `(role_uuid)` · `(role_uuid, group_uuid)` · unique `(role_uuid, group_uuid)`
 
 #### roles_hierarchy
 
@@ -426,7 +426,7 @@ Which role stands above which.
 
 Standard columns: `created_at`, `updated_at`, `deleted_at`
 
-Indexes: `(child_role_uuid)` · `(parent_role_uuid)` · `(parent_role_uuid, child_role_uuid)` · unique `(parent_role_uuid, child_role_uuid)`
+Indexes: `(child_role_uuid)` · `(parent_role_uuid)` · unique `(parent_role_uuid, child_role_uuid)` · `(parent_role_uuid, child_role_uuid)`
 
 ## Settings
 
@@ -509,7 +509,7 @@ Groups of settings, such as Sales or AI Assistant.
 
 Standard columns: `created_by`, `updated_by`, `deleted_by`, `created_at`, `updated_at`, `deleted_at`
 
-Indexes: `(created_by)` · unique `(name)` · `(name)`
+Indexes: `(created_by)` · `(name)` · unique `(name)`
 
 #### settings
 
@@ -565,7 +565,7 @@ Value chosen for a branch.
 
 Standard columns: `updated_by`, `created_at`, `updated_at`, `deleted_at`
 
-Indexes: unique `(branch_uuid, setting_uuid)` · `(branch_uuid, setting_uuid)` · `(business_uuid)` · `(updated_by)`
+Indexes: `(branch_uuid, setting_uuid)` · unique `(branch_uuid, setting_uuid)` · `(business_uuid)` · `(updated_by)`
 
 #### user_setting
 
@@ -741,7 +741,7 @@ Payments for a subscription. Bank transfers need a check by platform staff.
 
 Standard columns: `created_by`, `updated_by`, `created_at`, `updated_at`, `deleted_at`
 
-Indexes: `(business_id, payment_method, review_status)` · `(business_id, payment_status)` · `(payment_date)` · `(payment_date, amount)` · `(payment_status)` · unique `(provider_transaction_id)` · `(provider_transaction_id)` · `(review_status, payment_date)` · `(subscription_uuid, payment_status, payment_date)`
+Indexes: `(business_id, payment_method, review_status)` · `(business_id, payment_status)` · `(payment_date)` · `(payment_date, amount)` · `(payment_status)` · `(provider_transaction_id)` · unique `(provider_transaction_id)` · `(review_status, payment_date)` · `(subscription_uuid, payment_status, payment_date)`
 
 #### card
 

@@ -6,7 +6,7 @@ the database of another one directly.
 | Document | Database | Tables | What is in it |
 |---|---|---|---|
 | [Core system](core-system.md) | `peek_erp_core_system` | 26 | businesses, branches, users, roles, settings, subscriptions |
-| [Business](core-business.md) | `peek_erp_core_business`, schema `public` | 33 | products, stock, sales, purchases, customers, money |
+| [Business](core-business.md) | `peek_erp_core_business`, schema `public` | 34 | products, stock, sales, purchases, customers, money |
 | [AI](ai.md) | `peek_erp_core_business`, schema `ai` | 13 | conversations, drafts, usage, suggestions at the till |
 | [Notification](notification.md) | `peek_erp_notification` | 5 | events, templates, push, email, SMS |
 
@@ -93,26 +93,22 @@ SELECT branch_id, SUM(available_quantity) FROM current_stocks WHERE product_uuid
 | Database | By | Good to know |
 |---|---|---|
 | Core system | migrations in `apps/core-system/src/database/migrations`, at every start | the safe way: each change is a file |
-| Business, notification | Sequelize `sync({ alter: true })` from the models, at every start | changes tables without a record of it, see below |
+| Business, notification | Sequelize `sync({ alter: true })` from the models, at every start | changes tables without a record of it |
 | AI | `apps/core-business/src/modules/intelligence/db/schema.sql`, at every start | can be run again at any time |
+
+## Numbers and unique rules
+
+- Numbers such as `SAL-0001` come from `number_counters`, one counter per business and kind of record. Two tills never get the
+  same one. There is no highest number; the zeros only fill short ones. A number can be missing when saving failed.
+- They are unique **per business** (`business_id` and the number). Payments of a credit are unique per credit, supplier
+  returns per supplier.
+- In a model, write a unique rule as an index named `uq_...`, never as `unique: true` on the column: `sync({ alter: true })`
+  would add it again at every start. `config/uniqueRules.js` replaces old ones when the service starts.
 
 ## Known problems
 
-Found while writing this documentation, on 15 December 2026. None is fixed yet.
-
-1. **A second business cannot use the same numbers.** Numbers are counted per business, so every business starts with
-   `SAL-0001`, but the database wants them to be unique over all businesses. The first sale of a second business is refused
-   (`duplicate key … sales_sales_no_key`). Ten tables number this way: bills, purchases, customers,
-   suppliers, banks, bank transactions, credits, sales returns, stock adjustments and installment contracts. Only the bill
-   was tried; the others have the same rule. Purchase return numbers are typed in, so they only clash when two businesses
-   use the same one.
-   The unique rule should cover `business_id` and the number together.
-2. **Identical indexes pile up.** The unique indexes exist about 48 times each. The likely cause is
-   `sync({ alter: true })`, which seems to add them again when the service starts. The demo database has
-   619 needless copies that take 969 MB of 2,340 MB, and every sale has to update them. Migrations would stop this, and one
-   copy of each is enough. The documents list each index once.
-3. **Misleading column:** `purchase_items.stock_uuid` contains a product, not a batch.
-4. **`two_factor_secret` is stored readable** in `user_security`. It should be encrypted like the AI keys.
+1. **Misleading column:** `purchase_items.stock_uuid` contains a product, not a batch.
+2. **`two_factor_secret` is stored readable** in `user_security`. It should be encrypted like the AI keys.
 
 ## Keeping this up to date
 

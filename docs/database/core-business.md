@@ -3,7 +3,7 @@
 
 The daily work of the shops: products, stock, sales, purchases, customers and money. Owned by the `core-business` service. Its second part, the [AI tables](ai.md), is in the `ai` schema of the same database.
 
-Database `peek_erp_core_business`, schema `public`, 33 tables. [Back to the overview](README.md)
+Database `peek_erp_core_business`, schema `public`, 34 tables. [Back to the overview](README.md)
 
 - **→** link enforced by the database (solid line) · **⇢** link kept correct by the app only (dashed line)
 - Diagrams show keys and main columns; the tables below them show everything.
@@ -15,6 +15,7 @@ Database `peek_erp_core_business`, schema `public`, 33 tables. [Back to the over
 | [Purchases and suppliers](#purchases-and-suppliers) | [suppliers](#suppliers), [supplier_contacts](#supplier_contacts), [supplier_contracts](#supplier_contracts), [purchases](#purchases), [purchase_items](#purchase_items), [purchase_returns](#purchase_returns), [purchase_return_items](#purchase_return_items) |
 | [Customers and installments](#customers-and-installments) | [customers](#customers), [loyalty_points](#loyalty_points), [loyalty_points_history](#loyalty_points_history), [installment_plans](#installment_plans), [installment_contracts](#installment_contracts), [installment_payments](#installment_payments) |
 | [Money](#money) | [banks](#banks), [bank_transactions](#bank_transactions), [cash_transactions](#cash_transactions), [cheques](#cheques), [credits](#credits), [credit_payments](#credit_payments) |
+| [Numbers](#numbers) | [number_counters](#number_counters) |
 
 ## Products and stock
 
@@ -74,7 +75,7 @@ erDiagram
   }
   stock_adjustments {
     uuid uuid PK
-    varchar adjustment_code UK
+    varchar adjustment_code
     enum adjustment_type
     varchar connected_party_type
     enum status
@@ -217,7 +218,7 @@ A correction, write-off or transfer between branches. Stock changes only after a
 | Column | Type | Required | Key / link | Meaning |
 |---|---|---|---|---|
 | `uuid` | uuid | yes | **PK** | Unique id |
-| `adjustment_code` | varchar(30) | yes | unique | Readable number |
+| `adjustment_code` | varchar(30) | yes |  | Readable number |
 | `business_id` | uuid | yes | ⇢ [business](core-system.md#business) | Business it belongs to |
 | `branch_id` | uuid | yes | ⇢ [branches](core-system.md#branches) | Branch it belongs to |
 | `adjustment_type` | enum |  |  | Cause: `expired_disposal`, `branch_transfer`, `supplier_return`, `damage_write_off`, `audit_correction`, `stock_addition` |
@@ -233,7 +234,7 @@ A correction, write-off or transfer between branches. Stock changes only after a
 
 Standard columns: `created_by`, `created_at`, `updated_at`
 
-Indexes: unique `(adjustment_code)`
+Indexes: unique `(business_id, adjustment_code)`
 
 #### stock_adjustment_items
 
@@ -294,7 +295,7 @@ erDiagram
   customers |o--o{ sales : "customer_uuid"
   sales {
     uuid uuid PK
-    varchar sales_no UK
+    varchar sales_no
     uuid customer_uuid FK
     numeric total_amount
     enum status
@@ -321,7 +322,7 @@ erDiagram
   customers |o--o{ sales_returns : "customer_id"
   sales_returns {
     uuid uuid PK
-    varchar sales_return_code UK
+    varchar sales_return_code
     uuid sales_id FK
     uuid customer_id FK
   }
@@ -347,7 +348,7 @@ A bill.
 | Column | Type | Required | Key / link | Meaning |
 |---|---|---|---|---|
 | `uuid` | uuid | yes | **PK** | Unique id |
-| `sales_no` | varchar(30) | yes | unique | Bill number |
+| `sales_no` | varchar(30) | yes |  | Bill number |
 | `business_id` | uuid | yes | ⇢ [business](core-system.md#business) | Business it belongs to |
 | `branch_id` | uuid | yes | ⇢ [branches](core-system.md#branches) | Branch it belongs to |
 | `customer_uuid` | uuid |  | → [customers](#customers), emptied when it is deleted | The customer |
@@ -363,7 +364,7 @@ A bill.
 
 Standard columns: `created_by`, `updated_by`, `deleted_by`, `created_at`, `updated_at`, `deleted_at`
 
-Indexes: `(branch_id, (((sold_at AT TIME ZONE 'UTC'))))` · `(branch_id, sold_at DESC)` · `(business_id, created_at DESC)` · `(business_id, sold_at DESC)` · `(customer_uuid)` · unique `(sales_no)`
+Indexes: `(branch_id, (((sold_at AT TIME ZONE 'UTC'))))` · `(branch_id, sold_at DESC)` · `(business_id, created_at DESC)` · unique `(business_id, sales_no)` · `(business_id, sold_at DESC)` · `(customer_uuid)`
 
 #### sales_items
 
@@ -408,7 +409,7 @@ Goods brought back by a customer.
 | Column | Type | Required | Key / link | Meaning |
 |---|---|---|---|---|
 | `uuid` | uuid | yes | **PK** | Unique id |
-| `sales_return_code` | varchar(30) | yes | unique | Readable number |
+| `sales_return_code` | varchar(30) | yes |  | Readable number |
 | `sales_id` | uuid | yes | → [sales](#sales), deleted with it | The bill |
 | `business_id` | uuid |  | ⇢ [business](core-system.md#business) | Business it belongs to |
 | `branch_id` | uuid |  | ⇢ [branches](core-system.md#branches) | Branch it belongs to |
@@ -422,7 +423,7 @@ Goods brought back by a customer.
 
 Standard columns: `created_by`, `updated_by`, `deleted_by`, `created_at`, `updated_at`, `deleted_at`
 
-Indexes: `(sales_id)` · unique `(sales_return_code)`
+Indexes: unique `(business_id, sales_return_code)` · `(sales_id)`
 
 #### sales_return_items
 
@@ -453,7 +454,7 @@ Indexes: `(sales_return_id)`
 erDiagram
   suppliers {
     uuid uuid PK
-    varchar supplier_code UK
+    varchar supplier_code
     varchar name
     varchar status
   }
@@ -476,7 +477,7 @@ erDiagram
   suppliers ||--o{ purchases : "supplier_uuid"
   purchases {
     uuid uuid PK
-    varchar purchase_no UK
+    varchar purchase_no
     uuid supplier_uuid FK
     numeric total_amount
     enum status
@@ -515,7 +516,7 @@ Companies the goods come from.
 | Column | Type | Required | Key / link | Meaning |
 |---|---|---|---|---|
 | `uuid` | uuid | yes | **PK** | Unique id |
-| `supplier_code` | varchar(50) | yes | unique | Readable number |
+| `supplier_code` | varchar(50) | yes |  | Readable number |
 | `business_id` | uuid | yes | ⇢ [business](core-system.md#business) | Business it belongs to |
 | `branch_id` | uuid |  | ⇢ [branches](core-system.md#branches) | Branch it belongs to |
 | `name` | varchar(150) | yes |  | Name |
@@ -525,7 +526,7 @@ Companies the goods come from.
 
 Standard columns: `created_by`, `updated_by`, `deleted_by`, `created_at`, `updated_at`, `deleted_at`
 
-Indexes: unique `(supplier_code)`
+Indexes: unique `(business_id, supplier_code)`
 
 #### supplier_contacts
 
@@ -572,7 +573,7 @@ An order or delivery.
 | Column | Type | Required | Key / link | Meaning |
 |---|---|---|---|---|
 | `uuid` | uuid | yes | **PK** | Unique id |
-| `purchase_no` | varchar(30) | yes | unique | Order number |
+| `purchase_no` | varchar(30) | yes |  | Order number |
 | `business_id` | uuid | yes | ⇢ [business](core-system.md#business) | Business it belongs to |
 | `branch_id` | uuid | yes | ⇢ [branches](core-system.md#branches) | Branch it belongs to |
 | `supplier_uuid` | uuid | yes | → [suppliers](#suppliers), blocks deleting | The supplier |
@@ -584,7 +585,7 @@ An order or delivery.
 
 Standard columns: `created_by`, `updated_by`, `deleted_by`, `created_at`, `updated_at`, `deleted_at`
 
-Indexes: `(business_id, purchased_at DESC)` · unique `(purchase_no)` · `(supplier_uuid)`
+Indexes: unique `(business_id, purchase_no)` · `(business_id, purchased_at DESC)` · `(supplier_uuid)`
 
 #### purchase_items
 
@@ -614,7 +615,7 @@ Goods sent back to a supplier.
 | Column | Type | Required | Key / link | Meaning |
 |---|---|---|---|---|
 | `uuid` | uuid | yes | **PK** | Unique id |
-| `purchase_return_id` | varchar(30) | yes | unique | Readable number |
+| `purchase_return_id` | varchar(30) | yes |  | Readable number |
 | `purchase_id` | uuid | yes | → [purchases](#purchases), deleted with it | The order |
 | `supplier_id` | uuid | yes | → [suppliers](#suppliers), blocks deleting | The supplier |
 | `return_date` | timestamptz | yes |  | When |
@@ -624,7 +625,7 @@ Goods sent back to a supplier.
 
 Standard columns: `created_by`, `updated_by`, `deleted_by`, `created_at`, `updated_at`, `deleted_at`
 
-Indexes: unique `(purchase_return_id)`
+Indexes: unique `(supplier_id, purchase_return_id)`
 
 #### purchase_return_items
 
@@ -650,7 +651,7 @@ An installment contract belongs to one bill and is split into monthly payments.
 erDiagram
   customers {
     uuid uuid PK
-    varchar customer_code UK
+    varchar customer_code
     varchar name
   }
   customers ||--o| loyalty_points : "customer_uuid"
@@ -682,7 +683,7 @@ erDiagram
   current_stocks |o..o{ installment_contracts : "stock_uuid"
   installment_contracts {
     uuid uuid PK
-    varchar contract_code UK
+    varchar contract_code
     uuid sale_uuid FK
     uuid customer_uuid FK
     uuid plan_uuid FK
@@ -706,7 +707,7 @@ Registered customers. A walk-in sale has no customer.
 | Column | Type | Required | Key / link | Meaning |
 |---|---|---|---|---|
 | `uuid` | uuid | yes | **PK** | Unique id |
-| `customer_code` | varchar(30) | yes | unique | Readable number |
+| `customer_code` | varchar(30) | yes |  | Readable number |
 | `business_id` | uuid | yes | ⇢ [business](core-system.md#business) | Business it belongs to |
 | `branch_id` | uuid |  | ⇢ [branches](core-system.md#branches) | Branch it belongs to |
 | `name` | varchar(150) | yes |  | Name |
@@ -717,7 +718,7 @@ Registered customers. A walk-in sale has no customer.
 
 Standard columns: `created_at`, `created_by`, `updated_at`, `updated_by`, `deleted_at`
 
-Indexes: unique `(customer_code)`
+Indexes: unique `(business_id, customer_code)`
 
 #### loyalty_points
 
@@ -784,7 +785,7 @@ A product sold in installments. The conditions are copied, so later changes of t
 | Column | Type | Required | Key / link | Meaning |
 |---|---|---|---|---|
 | `uuid` | uuid | yes | **PK** | Unique id |
-| `contract_code` | varchar(30) | yes | unique | Readable number |
+| `contract_code` | varchar(30) | yes |  | Readable number |
 | `business_id` | uuid | yes | ⇢ [business](core-system.md#business) | Business it belongs to |
 | `branch_id` | uuid |  | ⇢ [branches](core-system.md#branches) | Branch it belongs to |
 | `sale_uuid` | uuid | yes | → [sales](#sales), deleted with it | The bill |
@@ -805,7 +806,7 @@ A product sold in installments. The conditions are copied, so later changes of t
 
 Standard columns: `created_by`, `created_at`, `updated_at`
 
-Indexes: `(business_id, status)` · unique `(contract_code)` · `(customer_uuid)` · `(sale_uuid)`
+Indexes: unique `(business_id, contract_code)` · `(business_id, status)` · `(customer_uuid)` · `(sale_uuid)`
 
 #### installment_payments
 
@@ -837,7 +838,7 @@ Indexes: unique `(contract_uuid, payment_number)` · `(status, due_date)`
 erDiagram
   banks {
     uuid uuid PK
-    varchar bank_code UK
+    varchar bank_code
     varchar branch_code
     enum account_type
   }
@@ -850,7 +851,7 @@ erDiagram
   installment_payments |o..o{ bank_transactions : "reference_uuid"
   bank_transactions {
     uuid uuid PK
-    varchar transaction_code UK
+    varchar transaction_code
     uuid bank_uuid FK
     enum transaction_type
     numeric amount
@@ -861,7 +862,7 @@ erDiagram
   suppliers |o..o{ cash_transactions : "connected_party_uuid"
   cash_transactions {
     uuid uuid PK
-    varchar transaction_code UK
+    varchar transaction_code
     enum transaction_type
     numeric amount
     enum connected_party_type
@@ -880,7 +881,7 @@ erDiagram
   suppliers |o..o{ credits : "connected_party_uuid"
   credits {
     uuid uuid PK
-    varchar credit_code UK
+    varchar credit_code
     enum credit_type
     numeric amount
     enum connected_party_type
@@ -890,7 +891,7 @@ erDiagram
   credits ||--o{ credit_payments : "credit_uuid"
   credit_payments {
     uuid uuid PK
-    varchar payment_code UK
+    varchar payment_code
     uuid credit_uuid FK
     numeric amount
   }
@@ -903,7 +904,7 @@ Bank accounts of the business.
 | Column | Type | Required | Key / link | Meaning |
 |---|---|---|---|---|
 | `uuid` | uuid | yes | **PK** | Unique id |
-| `bank_code` | varchar(30) | yes | unique | Readable number |
+| `bank_code` | varchar(30) | yes |  | Readable number |
 | `business_id` | uuid | yes | ⇢ [business](core-system.md#business) | Business it belongs to |
 | `branch_id` | uuid |  | ⇢ [branches](core-system.md#branches) | Branch it belongs to |
 | `account_number` | varchar(50) | yes |  | Account number |
@@ -919,7 +920,7 @@ Bank accounts of the business.
 
 Standard columns: `created_by`, `updated_by`, `deleted_by`, `created_at`, `updated_at`, `deleted_at`
 
-Indexes: unique `(bank_code)`
+Indexes: unique `(business_id, bank_code)`
 
 #### bank_transactions
 
@@ -928,7 +929,7 @@ Money in (`credit`) or out (`debit`) of a bank account.
 | Column | Type | Required | Key / link | Meaning |
 |---|---|---|---|---|
 | `uuid` | uuid | yes | **PK** | Unique id |
-| `transaction_code` | varchar(30) | yes | unique | Readable number |
+| `transaction_code` | varchar(30) | yes |  | Readable number |
 | `business_id` | uuid | yes | ⇢ [business](core-system.md#business) | Business it belongs to |
 | `branch_id` | uuid |  | ⇢ [branches](core-system.md#branches) | Branch it belongs to |
 | `bank_uuid` | uuid | yes | → [banks](#banks), deleted with it | The bank account |
@@ -940,7 +941,7 @@ Money in (`credit`) or out (`debit`) of a bank account.
 
 Standard columns: `created_by`, `updated_by`, `deleted_by`, `created_at`, `updated_at`, `deleted_at`
 
-Indexes: `(bank_uuid)` · `(branch_id, (((created_at AT TIME ZONE 'UTC'))))` · `(business_id, created_at DESC)` · `(reference_uuid)` · unique `(transaction_code)`
+Indexes: `(bank_uuid)` · `(branch_id, (((created_at AT TIME ZONE 'UTC'))))` · `(business_id, created_at DESC)` · unique `(business_id, transaction_code)` · `(reference_uuid)`
 
 #### cash_transactions
 
@@ -949,7 +950,7 @@ Cash in or out, including expenses paid in cash.
 | Column | Type | Required | Key / link | Meaning |
 |---|---|---|---|---|
 | `uuid` | uuid | yes | **PK** | Unique id |
-| `transaction_code` | varchar(30) | yes | unique | Readable number |
+| `transaction_code` | varchar(30) | yes |  | Readable number |
 | `business_id` | uuid | yes | ⇢ [business](core-system.md#business) | Business it belongs to |
 | `branch_id` | uuid |  | ⇢ [branches](core-system.md#branches) | Branch it belongs to |
 | `transaction_type` | enum | yes |  | In or out: `in`, `out` |
@@ -960,7 +961,7 @@ Cash in or out, including expenses paid in cash.
 
 Standard columns: `created_by`, `updated_by`, `deleted_by`, `created_at`, `updated_at`, `deleted_at`
 
-Indexes: `(branch_id, (((created_at AT TIME ZONE 'UTC'))))` · `(business_id, created_at DESC)` · unique `(transaction_code)`
+Indexes: `(branch_id, (((created_at AT TIME ZONE 'UTC'))))` · `(business_id, created_at DESC)` · unique `(business_id, transaction_code)`
 
 #### cheques
 
@@ -989,7 +990,7 @@ Money still to be paid, by or to the business.
 | Column | Type | Required | Key / link | Meaning |
 |---|---|---|---|---|
 | `uuid` | uuid | yes | **PK** | Unique id |
-| `credit_code` | varchar(30) | yes | unique | Readable number |
+| `credit_code` | varchar(30) | yes |  | Readable number |
 | `business_id` | uuid | yes | ⇢ [business](core-system.md#business) | Business it belongs to |
 | `branch_id` | uuid |  | ⇢ [branches](core-system.md#branches) | Branch it belongs to |
 | `credit_type` | enum | yes |  | Who owes: `payable`, `receivable` |
@@ -1002,7 +1003,7 @@ Money still to be paid, by or to the business.
 
 Standard columns: `created_by`, `updated_by`, `deleted_by`, `created_at`, `updated_at`, `deleted_at`
 
-Indexes: `(business_id, created_at DESC)` · unique `(credit_code)`
+Indexes: `(business_id, created_at DESC)` · unique `(business_id, credit_code)`
 
 #### credit_payments
 
@@ -1011,7 +1012,7 @@ Payments on a credit. The open amount is the credit less its payments.
 | Column | Type | Required | Key / link | Meaning |
 |---|---|---|---|---|
 | `uuid` | uuid | yes | **PK** | Unique id |
-| `payment_code` | varchar(30) | yes | unique | Readable number |
+| `payment_code` | varchar(30) | yes |  | Readable number |
 | `credit_uuid` | uuid | yes | → [credits](#credits), deleted with it | The credit |
 | `amount` | numeric(15,2) | yes |  | Amount of money |
 | `paid_by` | uuid |  | ⇢ [users](core-system.md#users) | Who paid |
@@ -1020,4 +1021,24 @@ Payments on a credit. The open amount is the credit less its payments.
 
 Standard columns: `deleted_by`
 
-Indexes: `(credit_uuid)` · unique `(payment_code)`
+Indexes: `(credit_uuid)` · unique `(credit_uuid, payment_code)`
+
+## Numbers
+
+```mermaid
+erDiagram
+  number_counters {
+    uuid business_id PK
+    varchar prefix PK
+  }
+```
+
+#### number_counters
+
+The last number given out, per business and kind of record. Makes `SAL-0001`, `SAL-0002` and so on.
+
+| Column | Type | Required | Key / link | Meaning |
+|---|---|---|---|---|
+| `business_id` | uuid | yes | **PK**<br>⇢ [business](core-system.md#business) | Business it belongs to |
+| `prefix` | varchar(10) | yes | **PK** | Kind of record, such as `SAL` or `PO` |
+| `last_number` | bigint | yes |  | Last number; there is no highest one |
