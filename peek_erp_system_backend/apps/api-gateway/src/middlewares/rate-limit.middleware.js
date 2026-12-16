@@ -11,7 +11,7 @@ const rateLimit = require('express-rate-limit');
 function createRateLimiter(options = {}) {
   return rateLimit({
     windowMs: options.windowMs ?? 15 * 60 * 1000, // 15 min
-    max: options.max ?? 500, // 500 req/window
+    max: options.max ?? (Number(process.env.RATE_LIMIT_MAX) || 500), // requests per window
     standardHeaders: 'draft-7',
     legacyHeaders: false,
 

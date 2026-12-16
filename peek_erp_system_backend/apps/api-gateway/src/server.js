@@ -2,10 +2,6 @@ require('module-alias/register');
 const path = require('path');
 require('dotenv').config({ override: true, path: path.resolve(__dirname, '../.env') });
 
-const security = require('./config/security');
-console.log('=== GATEWAY STARTUP ===');
-console.log('Loaded JWT_SECRET:', security.jwt.secret);
-
 const logger = require('./globals/logger');
 const app = require('./app');
 const { initMessaging } = require('./messaging');

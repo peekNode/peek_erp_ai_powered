@@ -1,4 +1,4 @@
-# Production build of the Next.js frontend (used by docker-compose.demo.yml).
+# Production build of the Next.js frontend (docker-compose.demo.yml and docker-compose.prod.yml).
 # Every page is compiled at build time, so navigation is instant.
 # Build context: ./peek_erp_system_frontend
 FROM node:20-bookworm-slim AS build
@@ -7,6 +7,9 @@ ENV NEXT_TELEMETRY_DISABLED=1
 # next.config.ts rewrites /api/v1/* to this URL; rewrites are fixed at build time
 ARG API_GATEWAY_URL=http://api-gateway:8000
 ENV API_GATEWAY_URL=$API_GATEWAY_URL
+# Address for live notifications, also fixed at build time. "/" = the address of the app itself
+ARG NEXT_PUBLIC_NOTIFICATION_WS_URL=
+ENV NEXT_PUBLIC_NOTIFICATION_WS_URL=$NEXT_PUBLIC_NOTIFICATION_WS_URL
 COPY package.json package-lock.json ./
 # npm can crash after a network stall yet still exit 0, so check that the install is usable
 RUN npm ci && test -x node_modules/.bin/next

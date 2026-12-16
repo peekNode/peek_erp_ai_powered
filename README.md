@@ -264,6 +264,30 @@ Changes in the source code are active after a few seconds, without a restart.
 
 **Branches:** work on `development`; `release` is made from it for a deployment. Do not work on `main`.
 
+## Server
+
+The server runs the `release` branch with `docker-compose.prod.yml`: production builds, no test
+mailbox, and only nginx is reachable from the internet. Tested next to other Docker projects.
+
+**First time**
+
+1. Point the domain to the server (DNS `A` record) and add the server's public SSH key to the
+   repository as a read-only deploy key.
+2. Clone and configure. `APP_URL` must be the real address, for example `https://kishobigan.tech`:
+   ```bash
+   git clone -b release <repository> /opt/peek-erp && cd /opt/peek-erp
+   cp .env.example .env && chmod 600 .env   # then enter the values
+   ```
+3. To take over existing data: run `sh docker/backup.sh` on the old computer, copy the folder it
+   prints to the server's `backups/`, and before the first start run
+   `COMPOSE_FILE=docker-compose.prod.yml sh docker/restore.sh backups/<folder>`.
+   `ENCRYPTION_KEY` must be the same as before, otherwise saved AI keys cannot be read.
+4. Start with `sh docker/deploy.sh`, then set up nginx and the certificate as written in
+   `docker/nginx/peek-erp.conf`.
+
+**Update:** merge `development` into `release`, push, then run `sh docker/deploy.sh` on the server.
+It makes a backup of the data first. Backups stay in `backups/`; copy them to another place too.
+
 ## If something does not work
 
 | Problem | Solution |
