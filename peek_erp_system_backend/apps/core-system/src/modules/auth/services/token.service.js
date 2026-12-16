@@ -35,11 +35,29 @@ class TokenService {
     );
   }
 
-  static generateRefreshToken(user) {
+  /**
+   * @param {object} user
+   * @param {object} [options]
+   * @param {boolean} [options.remember] "Remember me": the login lasts 30 days
+   * @param {number} [options.exp] Keep this end (seconds). A remembered login is renewed often,
+   *   but still ends 30 days after the password was entered.
+   */
+  static generateRefreshToken(user, { remember = false, exp } = {}) {
     if (!env.JWT_REFRESH_SECRET) throw new Error('JWT_REFRESH_SECRET is not defined');
-    return jwt.sign({ sub: user.uuid, type: 'refresh' }, env.JWT_REFRESH_SECRET, {
-      expiresIn: TokenPolicy.refreshExpiry(),
-    });
+    return jwt.sign(
+      {
+        sub: user.uuid,
+        type: 'refresh',
+        ...(remember && { remember: true }),
+        ...(exp && { exp }),
+      },
+      env.JWT_REFRESH_SECRET,
+      {
+        // Also the id of the stored record, see validateAndLoadRefreshToken
+        jwtid: crypto.randomUUID(),
+        ...(!exp && { expiresIn: TokenPolicy.refreshExpiry(remember) }),
+      },
+    );
   }
 
   static verifyRefreshToken(token) {
@@ -57,13 +75,11 @@ class TokenService {
    */
   static async storeRefreshToken(userUuid, rawToken, options = {}) {
     // Calculate expiry from JWT payload
-    let expiresAt = null;
-    try {
-      const decoded = jwt.decode(rawToken);
-      if (decoded?.exp) expiresAt = new Date(decoded.exp * 1000);
-    } catch (_) {}
+    const decoded = jwt.decode(rawToken);
+    const expiresAt = decoded?.exp ? new Date(decoded.exp * 1000) : null;
 
     return Token.create({
+      uuid: decoded?.jti,
       token: rawToken, // beforeSave hook hashes this
       token_type: 'refresh',
       user_id: userUuid,
@@ -112,27 +128,19 @@ class TokenService {
     // Verify JWT signature first
     const payload = TokenService.verifyRefreshToken(rawToken);
 
-    // Find matching DB record for this user
-    const records = await Token.findAll({
-      where: {
-        user_id: payload.sub,
-        token_type: 'refresh',
-        revoked_at: null,
-        expires_at: { [Op.gt]: new Date() },
-        deleted_at: null,
-      },
-      order: [['created_at', 'DESC']],
-    });
-
-    // Brute-compare against stored hashes
-    let dbRecord = null;
-    for (const record of records) {
-      const match = await Token.verifyToken(rawToken, record.token);
-      if (match) {
-        dbRecord = record;
-        break;
-      }
-    }
+    // By its id. Comparing hashes does not work here: bcrypt reads only 72 characters, and these
+    // are the same in all logins of a user, so a login that was ended would still be accepted.
+    const dbRecord =
+      payload.jti &&
+      (await Token.findOne({
+        where: {
+          uuid: payload.jti,
+          user_id: payload.sub,
+          token_type: 'refresh',
+          revoked_at: null,
+          expires_at: { [Op.gt]: new Date() },
+        },
+      }));
 
     if (!dbRecord) throw new Error('Refresh token revoked or not found');
 
@@ -142,9 +150,14 @@ class TokenService {
   /**
    * Revoke a single token record.
    * @param {Token} tokenRecord
+   * @returns {Promise<boolean>} false if it was already revoked, also at the same moment
    */
   static async revokeToken(tokenRecord) {
-    await tokenRecord.update({ revoked_at: new Date() });
+    const [revoked] = await Token.update(
+      { revoked_at: new Date() },
+      { where: { uuid: tokenRecord.uuid, revoked_at: null } },
+    );
+    return revoked > 0;
   }
 
   /**

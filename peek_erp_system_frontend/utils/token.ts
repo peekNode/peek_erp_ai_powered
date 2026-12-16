@@ -8,6 +8,8 @@ export interface DecodedToken {
   iat: number;
   exp: number;
   type: string;
+  /** Only in refresh tokens: "Remember me" was ticked */
+  remember?: boolean;
 }
 
 /**

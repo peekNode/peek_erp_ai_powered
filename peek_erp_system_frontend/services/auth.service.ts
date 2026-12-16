@@ -1,3 +1,4 @@
+import { getRefreshToken } from './session';
 import apiClient from './apiClient';
 import { API_ROUTES } from '@/constants/routes';
 import { AuthResponse, AuthUser } from '@/types/auth.types';
@@ -54,7 +55,7 @@ function mapMeToAuthUser(data: any): AuthUser {
 }
 
 export const authService = {
-  async login(credentials: { email: string; password: string }): Promise<AuthResponse> {
+  async login(credentials: { email: string; password: string; remember?: boolean }): Promise<AuthResponse> {
     const response = await apiClient.post<ApiResponse<AuthResponse>>(API_ROUTES.AUTH.LOGIN, credentials);
     return response.data.data;
   },
@@ -71,15 +72,8 @@ export const authService = {
     return normalizePermissionList(response.data.data?.permissions || []);
   },
 
-  async refreshToken(refreshToken: string): Promise<AuthResponse> {
-    const response = await apiClient.post<ApiResponse<AuthResponse>>(API_ROUTES.AUTH.REFRESH, {
-      refresh_token: refreshToken,
-    });
-    return response.data.data;
-  },
-
   async logout(refreshToken?: string): Promise<void> {
-    const token = refreshToken || localStorage.getItem('refresh_token');
+    const token = refreshToken || getRefreshToken();
     if (token) {
       await apiClient.post(API_ROUTES.AUTH.LOGOUT, { refresh_token: token });
     }

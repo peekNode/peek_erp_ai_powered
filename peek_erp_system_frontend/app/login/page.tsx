@@ -44,6 +44,7 @@ export default function LoginPage() {
       await login({
         email: data.email,
         password: data.password,
+        remember: data.rememberMe,
       });
     } catch {
       // useAuth has already shown the reason

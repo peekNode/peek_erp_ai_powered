@@ -110,7 +110,7 @@ describe('TokenService', () => {
           type: 'refresh',
         },
         'refresh-secret-key-for-tests-2026',
-        { expiresIn: '7d' },
+        { expiresIn: '7d', jwtid: expect.any(String) },
       );
 
       expect(token).toMatch(/^jwt\.[A-Za-z0-9+/=]+\.7d$/);

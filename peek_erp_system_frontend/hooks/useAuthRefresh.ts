@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from 'react';
 import { useAuthStore } from '../store/authStore';
-import { authService } from '../services/auth.service';
+import { renewSession, SessionEnded } from '../services/session';
 import { decodeJwt } from '../utils/token';
 
 /**
@@ -10,7 +10,7 @@ import { decodeJwt } from '../utils/token';
  * Automatically refreshes the session at the 80% mark of token life.
  */
 export const useAuthRefresh = () => {
-  const { accessToken, setAuth, logout } = useAuthStore();
+  const { accessToken, hydrateSession, logout } = useAuthStore();
   const refreshTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
   useEffect(() => {
@@ -34,30 +34,25 @@ export const useAuthRefresh = () => {
     const delaySeconds = timeRemaining - refreshThreshold;
     const delayMs = Math.max(delaySeconds * 1000, 0);
 
-    console.log(`[Auth] Proactive refresh scheduled in ${Math.round(delayMs / 1000)}s`);
-
     if (refreshTimeoutRef.current) {
       clearTimeout(refreshTimeoutRef.current);
     }
 
-    refreshTimeoutRef.current = setTimeout(async () => {
+    const run = async () => {
       try {
-        const refreshToken = localStorage.getItem('refresh_token');
-        if (!refreshToken) throw new Error('No refresh token');
-        
-        console.log('[Auth] Triggering proactive refresh...');
-        const response = await authService.refreshToken(refreshToken);
-        setAuth(response);
+        hydrateSession(await renewSession(accessToken));
       } catch (error) {
-        console.error('[Auth] Proactive refresh failed:', error);
-        logout();
+        if (error instanceof SessionEnded) logout();
+        // No connection: try again, the login itself is still good
+        else refreshTimeoutRef.current = setTimeout(run, 30_000);
       }
-    }, delayMs);
+    };
+    refreshTimeoutRef.current = setTimeout(run, delayMs);
 
     return () => {
       if (refreshTimeoutRef.current) {
         clearTimeout(refreshTimeoutRef.current);
       }
     };
-  }, [accessToken, setAuth, logout]);
+  }, [accessToken, hydrateSession, logout]);
 };

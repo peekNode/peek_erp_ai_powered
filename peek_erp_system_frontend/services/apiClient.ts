@@ -1,23 +1,9 @@
 import axios, { AxiosError, InternalAxiosRequestConfig } from 'axios';
 import { API_ROUTES } from '../constants/routes';
 import { useAuthStore } from '../store/authStore';
+import { getRefreshToken, renewSession, SessionEnded } from './session';
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || '/api/v1';
-
-// 🔄 Locking mechanism for multiple simultaneous failed requests
-let isRefreshing = false;
-let failedQueue: any[] = [];
-
-const processQueue = (error: any, token: string | null = null) => {
-  failedQueue.forEach((prom) => {
-    if (error) {
-      prom.reject(error);
-    } else {
-      prom.resolve(token);
-    }
-  });
-  failedQueue = [];
-};
 
 const apiClient = axios.create({
   baseURL: API_BASE_URL,
@@ -74,63 +60,20 @@ apiClient.interceptors.response.use(
     const isLogin = [API_ROUTES.AUTH.LOGIN, API_ROUTES.AUTH.TWO_FA_LOGIN].includes(originalRequest?.url ?? '');
 
     if (isInvalidToken && !isLogin && !originalRequest._retry) {
-      // 🧊 If already refreshing, queue this request
-      if (isRefreshing) {
-        return new Promise((resolve, reject) => {
-          failedQueue.push({ resolve, reject });
-        })
-          .then((token) => {
-            if (originalRequest.headers) {
-              originalRequest.headers.Authorization = `Bearer ${token}`;
-            }
-            return apiClient(originalRequest);
-          })
-          .catch((err) => Promise.reject(err));
-      }
-
       originalRequest._retry = true;
-      isRefreshing = true;
-
-      const refreshToken = typeof window !== 'undefined' ? localStorage.getItem('refresh_token') : null;
-      
-      if (!refreshToken) {
-        isRefreshing = false;
-        useAuthStore.getState().logout();
-        return Promise.reject(error);
-      }
-
       try {
-        // 🔄 Request new token pair (use direct axios to avoid loop)
-        const refreshResponse = await axios.post(`${API_BASE_URL}${API_ROUTES.AUTH.REFRESH}`, {
-          refresh_token: refreshToken
-        });
-
-        const newAuthResponse = refreshResponse.data.data;
-        
-        // 🧠 Update global state & cookies
-        useAuthStore.getState().setAuth(newAuthResponse);
-        
-        // 🚀 Resolve queued requests
-        processQueue(null, newAuthResponse.access_token);
-        
-        // 🔁 Retry original request
-        if (originalRequest.headers) {
-          originalRequest.headers.Authorization = `Bearer ${newAuthResponse.access_token}`;
-        }
-        
-        isRefreshing = false;
+        const token = await renewSession(useAuthStore.getState().accessToken);
+        useAuthStore.getState().hydrateSession(token);
+        if (originalRequest.headers) originalRequest.headers.Authorization = `Bearer ${token}`;
         return apiClient(originalRequest);
       } catch (refreshError) {
-        // 🚪 Recovery failed - Force terminal logout
-        processQueue(refreshError, null);
+        // No connection or a server problem: the login itself may still be good
+        if (!(refreshError instanceof SessionEnded)) return Promise.reject(error);
+
+        const hadLogin = Boolean(getRefreshToken());
         useAuthStore.getState().logout();
-        isRefreshing = false;
-        
-        if (typeof window !== 'undefined') {
-          window.location.href = '/login?session_expired=true';
-        }
-        
-        return Promise.reject(refreshError);
+        if (hadLogin) window.location.href = '/login?session_expired=true';
+        return Promise.reject(error);
       }
     }
 

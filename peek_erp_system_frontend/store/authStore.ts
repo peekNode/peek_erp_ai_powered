@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { AuthUser, AuthResponse } from '../types/auth.types';
 import { decodeJwt } from '../utils/token';
+import { clearSession, saveSession } from '../services/session';
 
 interface AuthState {
   user: AuthUser | null;
@@ -32,21 +33,10 @@ export const useAuthStore = create<AuthState>()(
       setHydrated: (value) => set({ isHydrated: value }),
       
       setAuth: (response) => {
-        const { access_token, refresh_token, user } = response;
+        const { access_token, user } = response;
         const decoded = decodeJwt(access_token);
-        
-        // 🔐 Security: Multi-tier storage
-        if (typeof window !== 'undefined') {
-          // Refresh goes into storage for long-term session recovery
-          localStorage.setItem('refresh_token', refresh_token);
-          
-          // Access goes into session-scoped cookie for Middleware/Server-Side support
-          // NOTE: No 'Secure' flag in dev — localhost is HTTP so Secure would silently drop the cookie
-          const isSecure = window.location.protocol === 'https:';
-          document.cookie = `access_token=${access_token}; path=/; max-age=86400; SameSite=Lax${isSecure ? '; Secure' : ''}`;
-          document.cookie = `refresh_token_hint=1; path=/; max-age=604800; SameSite=Lax${isSecure ? '; Secure' : ''}`;
-        }
-        
+        saveSession(response);
+
         set((state) => {
           const fallbackUser = decoded
             ? ({
@@ -97,12 +87,9 @@ export const useAuthStore = create<AuthState>()(
 
       logout: () => {
         if (typeof window !== 'undefined') {
-          localStorage.removeItem('refresh_token');
+          clearSession();
           localStorage.removeItem('active_business_id');
           localStorage.removeItem('active_branch_id');
-          // 🧹 Clear access cookie
-          document.cookie = 'access_token=; path=/; expires=Thu, 01 Jan 1970 00:00:01 GMT; SameSite=Lax';
-          document.cookie = 'refresh_token_hint=; path=/; expires=Thu, 01 Jan 1970 00:00:01 GMT; SameSite=Lax';
         }
         set({ user: null, isAuthenticated: false, accessToken: null });
       },

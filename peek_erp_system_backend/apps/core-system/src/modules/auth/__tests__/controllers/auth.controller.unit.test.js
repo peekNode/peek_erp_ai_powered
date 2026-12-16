@@ -62,6 +62,7 @@ describe('AuthController', () => {
 
       expect(AuthValidator.validateLogin).toHaveBeenCalledWith(validLoginBody);
       expect(AuthService.login).toHaveBeenCalledWith('user@example.com', 'StrongPass123!', {
+        remember: false,
         ip: '127.0.0.1',
         userAgent: 'jest-test',
       });

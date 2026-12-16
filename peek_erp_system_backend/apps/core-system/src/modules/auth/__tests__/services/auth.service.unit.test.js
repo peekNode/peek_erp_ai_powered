@@ -87,7 +87,7 @@ describe('AuthService', () => {
       payload: { sub: mockUser.uuid },
       dbRecord: { revoked_at: null },
     });
-    TokenService.revokeToken.mockResolvedValue(undefined);
+    TokenService.revokeToken.mockResolvedValue(true);
   });
 
   describe('login(email, password)', () => {
@@ -231,6 +231,11 @@ describe('AuthService', () => {
         message: 'Invalid or expired refresh token',
         statusCode: 401,
       });
+    });
+
+    it('should refuse a token that was used a moment ago', async () => {
+      TokenService.revokeToken.mockResolvedValueOnce(false);
+      await expect(AuthService.refresh('token')).rejects.toMatchObject({ statusCode: 401 });
     });
 
     it('should throw unauthorized when user not found', async () => {

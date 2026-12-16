@@ -258,7 +258,7 @@ Sign in at http://localhost:3000. The password of all demo users is **`Demo@1234
 | See what happens | `docker compose logs -f core-business` |
 | After changing a `package.json` | `docker compose up -d --build` |
 | Fast pages for a presentation | `docker compose -f docker-compose.yml -f docker-compose.demo.yml up -d --build` |
-| Backend tests | `docker compose exec core-business sh -c "cd /app && npx jest --projects apps/core-business apps/core-system apps/api-gateway --coverage=false"` |
+| Backend tests | `docker compose exec core-business sh -c "cd /app && npx jest --projects apps/core-business --coverage=false"`<br/>For the login and settings service: the same with `core-system` in both places |
 
 Changes in the source code are active after a few seconds, without a restart.
 

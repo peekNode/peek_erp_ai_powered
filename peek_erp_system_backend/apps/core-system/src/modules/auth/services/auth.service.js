@@ -55,7 +55,7 @@ class AuthService {
 
     // ── Full login ─────────────────────────────────────────────────────────
     const accessToken = TokenService.generateAccessToken(user);
-    const refreshToken = TokenService.generateRefreshToken(user);
+    const refreshToken = TokenService.generateRefreshToken(user, { remember: options.remember });
 
     // Store refresh token in DB for revocation tracking
     await TokenService.storeRefreshToken(user.uuid, refreshToken, {
@@ -100,10 +100,15 @@ class AuthService {
     }
 
     // Rotate: revoke old, issue new
-    await TokenService.revokeToken(dbRecord);
+    if (!(await TokenService.revokeToken(dbRecord))) {
+      throw ApiError.unauthorized('Invalid or expired refresh token');
+    }
 
     const newAccessToken = TokenService.generateAccessToken(user);
-    const newRefreshToken = TokenService.generateRefreshToken(user);
+    const newRefreshToken = TokenService.generateRefreshToken(
+      user,
+      payload.remember ? { remember: true, exp: payload.exp } : {},
+    );
 
     await TokenService.storeRefreshToken(user.uuid, newRefreshToken, {
       ip: options.ip,

@@ -10,6 +10,7 @@ class AuthController {
     try {
       AuthValidator.validateLogin(req.body);
       const result = await AuthService.login(req.body.email, req.body.password, {
+        remember: req.body.remember === true,
         ip: req.ip,
         userAgent: req.headers['user-agent'],
       });
@@ -77,6 +78,7 @@ class AuthController {
       }
 
       const result = await TwoFactorService.completeTwoFactorLogin(payload.sub, code, {
+        remember: req.body.remember === true,
         ip: req.ip,
         userAgent: req.headers['user-agent'],
       });

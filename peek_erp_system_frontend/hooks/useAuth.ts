@@ -26,7 +26,7 @@ export const useAuth = () => {
     logout: storeLogout 
   } = useAuthStore();
 
-  const login = async (credentials: { email: string; password: string }) => {
+  const login = async (credentials: { email: string; password: string; remember?: boolean }) => {
     try {
       // Step 1: Get tokens
       const response = await authService.login(credentials);

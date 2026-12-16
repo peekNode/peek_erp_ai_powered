@@ -160,7 +160,7 @@ class TwoFactorService {
     if (!user || user.status !== 'active') throw ApiError.unauthorized('User not available');
 
     const accessToken = TokenService.generateAccessToken(user);
-    const refreshToken = TokenService.generateRefreshToken(user);
+    const refreshToken = TokenService.generateRefreshToken(user, { remember: options.remember });
 
     await TokenService.storeRefreshToken(user.uuid, refreshToken, {
       ip: options.ip,
