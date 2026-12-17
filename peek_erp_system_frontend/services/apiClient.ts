@@ -1,9 +1,16 @@
 import axios, { AxiosError, InternalAxiosRequestConfig } from 'axios';
 import { API_ROUTES } from '../constants/routes';
 import { useAuthStore } from '../store/authStore';
-import { getRefreshToken, renewSession, SessionEnded } from './session';
+import { getRefreshToken, leaveLoginNotice, renewSession, SessionEnded, subscriptionEndedMessage } from './session';
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || '/api/v1';
+
+/** The grace period is over: nobody of the business can work any more. */
+function signOutBlocked(message: string) {
+  leaveLoginNotice(message);
+  useAuthStore.getState().logout();
+  if (window.location.pathname !== '/login') window.location.href = '/login';
+}
 
 const apiClient = axios.create({
   baseURL: API_BASE_URL,
@@ -59,6 +66,12 @@ apiClient.interceptors.response.use(
     // A 401 from the login means wrong details, not an expired session: nothing to renew
     const isLogin = [API_ROUTES.AUTH.LOGIN, API_ROUTES.AUTH.TWO_FA_LOGIN].includes(originalRequest?.url ?? '');
 
+    const ended = isLogin ? null : subscriptionEndedMessage(errorData);
+    if (ended) {
+      signOutBlocked(ended);
+      return Promise.reject(error);
+    }
+
     if (isInvalidToken && !isLogin && !originalRequest._retry) {
       originalRequest._retry = true;
       try {
@@ -69,6 +82,11 @@ apiClient.interceptors.response.use(
       } catch (refreshError) {
         // No connection or a server problem: the login itself may still be good
         if (!(refreshError instanceof SessionEnded)) return Promise.reject(error);
+
+        if (refreshError.subscriptionEnded) {
+          signOutBlocked(refreshError.message);
+          return Promise.reject(error);
+        }
 
         const hadLogin = Boolean(getRefreshToken());
         useAuthStore.getState().logout();

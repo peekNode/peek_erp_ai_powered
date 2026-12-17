@@ -9,12 +9,11 @@ const router = express.Router();
 // Authenticated (owner/admin/super_admin) creates a checkout session
 router.post(
   '/checkout',
-  requireRoleType('super_admin', 'admin', 'owner'),
-  express.json(),
+  requireRoleType('super_admin', 'owner'),
   StripeController.createCheckoutSession,
 );
 
-// Public webhook (must be raw)
-router.post('/webhook', express.raw({ type: 'application/json' }), StripeController.webhook);
+// Public webhook. The signature is checked on req.rawBody, which app.js keeps
+router.post('/webhook', StripeController.webhook);
 
 module.exports = router;

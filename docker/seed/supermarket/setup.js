@@ -67,9 +67,16 @@ async function setup(startDate) {
 
   // business users are blocked without a subscription, so this comes before any owner call
   const plans = rowsOf(await api('GET', '/subscription-plans'));
-  const plan = plans.find((p) => p.name === 'Business') || dataOf(await api('POST', '/subscription-plans', { name: 'Business', plan_type: 'paid', billing_cycle: 'monthly', price: 14900, description: 'Up to 5 branches, 25 users', currency_code: 'LKR', is_active: true }));
+  const plan = plans.find((p) => p.name === 'Enterprise');
   if (!rowsOf(await api('GET', `/subscriptions?business_id=${businessId}`)).length) {
-    await api('POST', '/subscriptions', { business_id: businessId, subscription_plan_uuid: idOf(plan), start_date: startDate, currency_code: 'LKR', price_at_subscription: 14900, status: 'active' });
+    await api('POST', '/subscriptions', {
+      business_id: businessId,
+      subscription_plan_uuid: idOf(plan),
+      start_date: startDate,
+      end_date: new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10),
+      price_at_subscription: 14900,
+      limits: { max_users: 25, max_branches: 5, ai_monthly_tokens: 5000000 },
+    });
   }
 
   await login(SYSTEM_LOGIN);

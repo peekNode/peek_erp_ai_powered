@@ -135,7 +135,7 @@ async function seedBilling({ businessId }, days) {
     next.setUTCMonth(first.getUTCMonth() + m + 1);
   }
   await db.sql(`
-    UPDATE subscription SET next_billing_date = '${day(next.getTime())}' WHERE uuid = '${sub[0]}';
+    UPDATE subscription SET next_billing_date = '${day(next.getTime())}', end_date = '${day(next.getTime())}' WHERE uuid = '${sub[0]}';
     UPDATE payment SET created_at = payment_date, updated_at = payment_date WHERE business_id = '${businessId}' AND payment_method = 'card'`, CORE_SYSTEM);
   log(`subscription payments: ${n} new, next billing ${day(next.getTime())}`);
 }
@@ -167,13 +167,13 @@ async function seedTenants() {
     await api('POST', '/branches', { name: `${t.business.city} Store`, branch_type: 'main_branch', business_uuid: id, city: t.business.city, address_line_1: t.business.address_line_1, phone: t.business.phone, email: t.business.email, country: 'Sri Lanka' });
     const user = dataOf(await api('POST', '/users', { ...t.owner, password: DEMO_PASSWORD, business_uuid: id }));
     await api('POST', '/user-roles', { userId: idOf(user), roleId: idOf(ownerRole), business_uuid: id });
-    const plan = plans.find((p) => p.name === t.plan);
+    const plan = plans.find((p) => p.name === t.plan && p.billing_cycle === 'monthly');
     if (t.status === 'active') {
-      await tolerant('tenant subscription', 'POST', '/subscriptions', { business_id: id, subscription_plan_uuid: idOf(plan), start_date: day(Date.now() - 12 * DAY), currency_code: 'LKR', price_at_subscription: 4900 });
+      await tolerant('tenant subscription', 'POST', '/subscriptions', { business_id: id, subscription_plan_uuid: idOf(plan), start_date: day(Date.now() - 12 * DAY) });
     } else {
       // waiting in the bank-transfer review queue
       await as(t.owner.email, id);
-      await tolerant('bank transfer', 'POST', '/bank-transfer/submit', upload('receipt', 'demo-bank-slip.png', { business_id: id, subscription_plan_uuid: idOf(plan), bank_reference: 'DEMO-REF-20418', payer_name: t.business.legal_name, amount: 4900, currency_code: 'LKR' }));
+      await tolerant('bank transfer', 'POST', '/bank-transfer/submit', upload('receipt', 'demo-bank-slip.png', { business_id: id, subscription_plan_uuid: idOf(plan), bank_reference: 'DEMO-REF-20418', payer_name: t.business.legal_name, amount: 5000 }));
     }
     log(`tenant ${t.business.name} (${t.status})`);
   }

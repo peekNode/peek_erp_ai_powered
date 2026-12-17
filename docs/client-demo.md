@@ -25,7 +25,7 @@ sale up to the current time, so "today" is never empty. Sales exist only for sho
 
 Worth showing: make a sale as a cashier with the Customer Display open (it opens from the till; allow pop-ups),
 approve the pending stock adjustment and supplier returns as the owner, and review GreenLeaf's pending
-bank transfer as the super admin (Subscriptions → Bank Transfers).
+bank transfer as the super admin (Subscriptions → Bank transfers).
 
 ## Role model
 
@@ -45,7 +45,7 @@ Demo mode runs a **production build** of the frontend, so every page is precompi
 
 The seeder creates, all fictional, through the real API:
 
-- **PeekMart Supermarket** with 3 branches (Colombo, Kandy, Jaffna), an active "Business" subscription
+- **PeekMart Supermarket** with 3 branches (Colombo, Kandy, Jaffna), an active "Enterprise" subscription
 - staff with roles: owner, admin, 3 branch managers, and a custom **Cashier** role (created by the owner)
   for 3 cashiers — all `Demo@12345`
 - two more tenants for the platform screens: GreenLeaf Organics (bank transfer awaiting approval) and CityTech Electronics

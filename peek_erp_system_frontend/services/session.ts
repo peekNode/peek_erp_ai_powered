@@ -49,7 +49,27 @@ export function clearSession() {
 }
 
 /** The server said no: the login has ended. Other errors, such as no connection, do not end it. */
-export class SessionEnded extends Error {}
+export class SessionEnded extends Error {
+  constructor(message: string, readonly subscriptionEnded = false) {
+    super(message);
+  }
+}
+
+const NOTICE = 'login_notice';
+
+/** Why the user was signed out, for the login page. */
+export const leaveLoginNotice = (message: string) => sessionStorage.setItem(NOTICE, message);
+
+export const readLoginNotice = () => (typeof window === 'undefined' ? null : sessionStorage.getItem(NOTICE));
+
+export const clearLoginNotice = () => sessionStorage.removeItem(NOTICE);
+
+/** The message when the subscription and its grace period are over, otherwise null. */
+export function subscriptionEndedMessage(body: unknown): string | null {
+  const b = (body || {}) as { message?: string; errorCode?: string; error_code?: string; error?: { code?: string; message?: string } };
+  const code = b.errorCode ?? b.error_code ?? b.error?.code;
+  return code === 'SUBSCRIPTION_ENDED' ? (b.message ?? b.error?.message ?? 'The subscription has ended.') : null;
+}
 
 async function renew(usedToken: string | null): Promise<string> {
   // Another tab may have renewed while this one was waiting
@@ -63,6 +83,10 @@ async function renew(usedToken: string | null): Promise<string> {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ refresh_token }),
   });
+  if (res.status === 403) {
+    const message = subscriptionEndedMessage(await res.json().catch(() => null));
+    if (message) throw new SessionEnded(message, true);
+  }
   if (res.status === 400 || res.status === 401 || res.status === 403) throw new SessionEnded('Login has ended');
   if (!res.ok) throw new Error('The login could not be renewed');
   const { data } = (await res.json()) as { data: AuthResponse };

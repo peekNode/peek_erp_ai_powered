@@ -38,7 +38,14 @@ const app = express();
 
 // ── Security & parsing ───────────────────────────────────────────────────────
 app.use(helmet());
-app.use(express.json());
+app.use(
+  express.json({
+    // Stripe signs the exact bytes of its messages
+    verify: (req, _res, buf) => {
+      if (req.originalUrl.startsWith('/cs/api/v1/stripe/webhook')) req.rawBody = buf;
+    },
+  }),
+);
 
 // ── Static uploads (customer display images) ─────────────────────────────────
 app.use(

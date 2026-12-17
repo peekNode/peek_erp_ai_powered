@@ -4,6 +4,7 @@ const { Branch, Business } = require('../../../models');
 const { Op } = require('sequelize');
 const ApiError = require('../../../utils/ApiError');
 const ScopeService = require('../../rbac/services/scope.service');
+const SubscriptionAccess = require('../../subscription/services/subscriptionAccess.service');
 
 class BranchService {
   /**
@@ -47,6 +48,8 @@ class BranchService {
         );
       }
     }
+
+    if ((status || 'active') === 'active') await SubscriptionAccess.assertRoomForBranch(business_uuid);
 
     const branch = await Branch.create(
       {
@@ -179,6 +182,10 @@ class BranchService {
     const updates = {};
     for (const field of allowedFields) {
       if (dto[field] !== undefined) updates[field] = dto[field];
+    }
+
+    if (updates.status === 'active' && branch.status !== 'active') {
+      await SubscriptionAccess.assertRoomForBranch(branch.business_uuid);
     }
 
     await branch.update(updates, { userId: actorContext.userUuid });

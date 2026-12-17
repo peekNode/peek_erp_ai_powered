@@ -107,7 +107,7 @@ function initRoutes(app) {
                 const clientSentBody =
                   Number(req.headers['content-length'] || 0) > 0 || Boolean(req.headers['transfer-encoding']);
                 if (req.body !== undefined && clientSentBody) {
-                  const bodyData = JSON.stringify(req.body);
+                  const bodyData = req.rawBody || JSON.stringify(req.body);
                   proxyReq.setHeader('Content-Type', 'application/json');
                   proxyReq.setHeader('Content-Length', Buffer.byteLength(bodyData));
                   proxyReq.write(bodyData);

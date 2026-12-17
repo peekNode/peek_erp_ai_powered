@@ -7,13 +7,15 @@
  * core-business, which trusts the forwarded x-business-id / x-branch-id headers.
  *
  * GET /cs/internal/access?user_uuid=&business_uuid=&branch_uuid=
- *  → { allowed, code, message, is_platform, business_wide, branch_uuids, permissions }
+ *  → { allowed, code, message, is_platform, business_wide, branch_uuids, permissions, plan }
+ *    `permissions` are only those the plan includes; `plan.locked_permissions` the others
  */
 
 const express = require('express');
 const { User, Branch } = require('../../../models');
 const ApiResponse = require('../../../utils/ApiResponse');
 const RbacResolverService = require('../services/rbac-resolver.service');
+const SubscriptionAccess = require('../../subscription/services/subscriptionAccess.service');
 
 const router = express.Router();
 
@@ -56,6 +58,24 @@ router.get('/', async (req, res, next) => {
     if (!businessUuid || businessUuid !== ctx.businessUuid) {
       return deny(res, 'BUSINESS_OUT_OF_SCOPE', 'This business is outside your access', base);
     }
+
+    const access = await SubscriptionAccess.getAccess(businessUuid);
+    if (access.state === 'blocked') {
+      return deny(res, 'SUBSCRIPTION_ENDED', SubscriptionAccess.blockedMessage(access), base);
+    }
+    if (access.state === 'none') {
+      return deny(res, 'SUBSCRIPTION_REQUIRED', 'Active subscription required', base);
+    }
+    const all = base.permissions;
+    base.permissions = SubscriptionAccess.allowedPermissions(access, all);
+    const kept = new Set(base.permissions);
+    base.plan = {
+      name: access.plan?.name || null,
+      reports: access.features.reports,
+      ai_monthly_tokens: access.limits.ai_monthly_tokens,
+      locked_modules: SubscriptionAccess.lockedModules(access),
+      locked_permissions: all.filter((code) => !kept.has(code)),
+    };
 
     if (branchUuid) {
       const branch = await Branch.findByPk(branchUuid, { attributes: ['business_uuid'] });

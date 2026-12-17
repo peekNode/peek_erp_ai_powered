@@ -19,6 +19,9 @@ RUN npm run build
 FROM node:20-bookworm-slim
 WORKDIR /app
 ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=3000
+# The public page reads the prices from here while it runs
+ARG API_GATEWAY_URL=http://api-gateway:8000
+ENV API_GATEWAY_URL=$API_GATEWAY_URL
 COPY --from=build /app/package.json /app/package-lock.json /app/next.config.ts ./
 COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/.next ./.next

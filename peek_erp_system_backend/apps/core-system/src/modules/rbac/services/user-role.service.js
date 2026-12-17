@@ -3,6 +3,7 @@ const ApiError = require('../../../utils/ApiError');
 const HierarchyService = require('./hierarchy.service');
 const RbacResolverService = require('./rbac-resolver.service');
 const ScopeService = require('./scope.service');
+const SubscriptionAccess = require('../../subscription/services/subscriptionAccess.service');
 const { isPlatformRoleType } = require('../constants/role-matrix');
 
 class UserRoleService {
@@ -76,6 +77,10 @@ class UserRoleService {
       throw ApiError.conflict('User already has this role assignment', 'ROLE_ALREADY_ASSIGNED');
     }
 
+    // The first business role of an unassigned user makes them a user of this business
+    const joins = Boolean(businessUuid) && targetUser.business_uuid !== businessUuid;
+    if (joins && targetUser.status === 'active') await SubscriptionAccess.assertRoomForUser(businessUuid);
+
     // A revoked assignment stays as an inactive row, and (user, role, branch) is unique —
     // so re-granting must reactivate that row instead of inserting a duplicate.
     const revoked = await UserRole.findOne({
@@ -98,8 +103,7 @@ class UserRoleService {
           is_active: true,
           is_deleted: false,
         });
-    // First business role links an unassigned user to the business
-    if (businessUuid && targetUser.business_uuid !== businessUuid) {
+    if (joins) {
       await targetUser.update({ business_uuid: businessUuid }, { userId: userUuid });
     }
     // The new role must apply now, not when the cached RBAC context expires.

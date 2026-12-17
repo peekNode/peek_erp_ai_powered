@@ -4,6 +4,7 @@ import {
   ArrowLeftRight, ArrowRight, Boxes, ChartLine, Check, FileDown, FileSignature, Gift, Landmark, Layers, MonitorSmartphone, ScanBarcode,
   ShieldCheck, ShoppingBasket, Sparkles, Store,
 } from 'lucide-react';
+import { Pricing } from './Pricing';
 import { RequestForm } from './RequestForm';
 import billing from './billing.png';
 import dashboard from './dashboard.png';
@@ -53,7 +54,7 @@ const FUNCTIONS = [
   { icon: MonitorSmartphone, name: 'Customer display', text: 'A second screen shows the bill, and your promotions when the counter is free.' },
   { icon: ArrowLeftRight, name: 'Transfers and adjustments', text: 'Move stock between branches and correct it after a count. Every movement is recorded.' },
   { icon: Gift, name: 'Loyalty points', text: 'Customers collect points with each bill and pay with them next time.' },
-  { icon: ChartLine, name: 'Analytics and forecast', text: 'Sales, profit, busy hours and slow products, with a look at what comes next.' },
+  { icon: ChartLine, name: 'Analytics and forecast', text: 'Sales, profit, busy hours and slow products, with a look at what comes next. Not in Starter.' },
   { icon: ShoppingBasket, name: 'Bought together', text: 'Find out which products sell as a pair, and place or offer them together.' },
   { icon: FileDown, name: 'Reports to take away', text: 'Save your reports as PDF or CSV for your accountant or the bank.' },
   { icon: ShieldCheck, name: 'Roles and permissions', text: 'Cashier, stock keeper, accountant or manager: each sees only what the job needs.' },
@@ -80,7 +81,15 @@ const QUESTIONS_ANSWERS = [
   },
   {
     q: 'Do I need to pay for the AI assistant separately?',
-    a: 'You choose the AI service behind it. Paid and free services work, and the rest of the system runs without it.',
+    a: 'No. Every plan includes a monthly amount of use. When it is used up, the rest of the system keeps working.',
+  },
+  {
+    q: 'How do I pay?',
+    a: 'By the month or by the year. You transfer the money and upload the receipt in the system, and the plan starts as soon as we have checked it.',
+  },
+  {
+    q: 'What happens if I pay late?',
+    a: 'We remind the owner before the last paid day. After it, everything works for 7 more days. Then nobody can sign in until the subscription is renewed, and your data stays.',
   },
 ];
 
@@ -109,6 +118,7 @@ export default function WelcomePage() {
             <a className="hover:text-foreground" href="#features">What it does</a>
             <a className="hover:text-foreground" href="#functions">Functions</a>
             <a className="hover:text-foreground" href="#assistant">Assistant</a>
+            <a className="hover:text-foreground" href="#pricing">Pricing</a>
             <a className="hover:text-foreground" href="#questions">Questions</a>
           </nav>
           <div className="flex items-center gap-2">
@@ -202,6 +212,8 @@ export default function WelcomePage() {
             </ul>
           </div>
         </section>
+
+        <Pricing />
 
         <section id="questions" className="scroll-mt-16 border-t border-border bg-card py-20 md:py-28">
           <div className="mx-auto max-w-3xl px-4 sm:px-6">

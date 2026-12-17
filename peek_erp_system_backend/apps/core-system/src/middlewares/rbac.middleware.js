@@ -1,5 +1,6 @@
 const ApiError = require('../utils/ApiError');
 const RbacResolverService = require('../modules/rbac/services/rbac-resolver.service');
+const SubscriptionAccess = require('../modules/subscription/services/subscriptionAccess.service');
 
 /**
  * Middleware: loads user's active roles, role types, and effective permissions into req.rbac
@@ -23,6 +24,14 @@ async function loadRbacContext(req, res, next) {
     // roleUuids empty, so every hierarchy check (assign/revoke roles, view another
     // user's roles) failed for all users, including system and super_admin.
     req.rbac = await RbacResolverService.resolveUserContext(userUuid);
+    // Somebody who signed in before the grace period ended still has a valid token for some
+    // minutes. Signing out must keep working; signing in is checked by the auth service.
+    if (req.rbac.businessUuid && !req.rbac.isPlatform && !req.path.startsWith('/cs/api/v1/auth/')) {
+      const access = await SubscriptionAccess.getAccess(req.rbac.businessUuid);
+      if (access.state === 'blocked') {
+        throw ApiError.forbidden(SubscriptionAccess.blockedMessage(access), 'SUBSCRIPTION_ENDED');
+      }
+    }
     next();
   } catch (err) {
     next(err);

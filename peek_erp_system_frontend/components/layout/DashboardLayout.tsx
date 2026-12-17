@@ -10,6 +10,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { useBusinessStore } from "@/store/business.store";
 import { useAuthStore } from "@/store/authStore";
 import { RouteGuard } from "@/components/auth/RouteGuard";
+import { SubscriptionBanner } from "@/components/subscription/SubscriptionBanner";
 import { AssistantPanel } from "@/components/ai/AssistantPanel";
 
 export default function DashboardLayout({
@@ -61,6 +62,7 @@ export default function DashboardLayout({
 
         {/* Top Navigation */}
         <TopNav />
+        {contextReady && <SubscriptionBanner />}
 
         {/* 
           Scrollable Content Container 

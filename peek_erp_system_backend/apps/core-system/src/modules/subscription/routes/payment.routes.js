@@ -29,9 +29,10 @@ router.get('/', requireRoleType('super_admin', 'admin', 'owner'), PaymentControl
 router.get('/:uuid', requireRoleType('super_admin', 'admin', 'owner'), PaymentController.getOne);
 
 // ── Write / Action operations ─────────────────────────────────────────────────
-router.post('/', requireRoleType('super_admin', 'admin', 'owner'), PaymentController.create);
+// A business pays by bank transfer or Stripe; only the platform records payments by hand
+router.post('/', requireRoleType('super_admin'), PaymentController.create);
 
-router.post('/:uuid/refund', requireRoleType('super_admin', 'owner'), PaymentController.refund);
+router.post('/:uuid/refund', requireRoleType('super_admin'), PaymentController.refund);
 
 router.patch('/:uuid/attach', requireRoleType('super_admin'), PaymentController.attach);
 

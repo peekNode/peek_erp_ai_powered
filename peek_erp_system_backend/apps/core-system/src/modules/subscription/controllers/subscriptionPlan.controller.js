@@ -198,6 +198,15 @@ class SubscriptionPlanController {
       next(err);
     }
   }
+
+  static async listPublic(req, res, next) {
+    try {
+      const plans = await SubscriptionPlanService.listOffered();
+      return res.json(ApiResponse.success(plans, 'Plans on offer retrieved successfully'));
+    } catch (err) {
+      next(err);
+    }
+  }
 }
 
 module.exports = SubscriptionPlanController;

@@ -660,6 +660,8 @@ function CartList({
   onQtyChange: (idx: number, qty: number) => void;
   onEditItem: (idx: number, patch: Partial<AnyCartItem>) => void;
 }) {
+  // The till must not offer what the plan of the business does not include
+  const installmentsLocked = useAuthStore((st) => st.user?.lockedModules?.includes('installments') ?? false);
   const [editingIdx, setEditingIdx] = useState<number | null>(null);
   const [editForm, setEditForm] = useState({ quantity: '', selling_price: '', discount_per_unit: '' });
 
@@ -857,7 +859,7 @@ function CartList({
                   </div>
 
                   {/* Installment toggle — only for HP-eligible items */}
-                  {'stock_uuid' in item && item.is_installment_enabled && (
+                  {'stock_uuid' in item && item.is_installment_enabled && !installmentsLocked && (
                     <div className="rounded-lg border border-violet-300/40 bg-violet-50/40 dark:bg-violet-950/20 overflow-hidden">
                       <button
                         type="button"

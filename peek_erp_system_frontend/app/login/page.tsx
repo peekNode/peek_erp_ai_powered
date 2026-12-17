@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -10,6 +10,7 @@ import { useRouter } from "next/navigation";
 
 import { useAuth } from "@/hooks/useAuth";
 import { ROUTES } from "@/constants/routes";
+import { clearLoginNotice, readLoginNotice, subscriptionEndedMessage } from "@/services/session";
 
 const loginSchema = z.object({
   email: z.string().email("Please enter a valid email address"),
@@ -24,6 +25,14 @@ export default function LoginPage() {
   const { login } = useAuth();
   const [isLoading, setIsLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+  // Stays on the page, unlike the toast: the subscription of the business has ended
+  const [notice, setNotice] = useState<string | null>(null);
+
+  useEffect(() => {
+    // sessionStorage does not exist while the server renders the page
+    setNotice(readLoginNotice());
+    clearLoginNotice();
+  }, []);
 
   const {
     register,
@@ -40,14 +49,16 @@ export default function LoginPage() {
 
   const onSubmit = async (data: LoginFormValues) => {
     setIsLoading(true);
+    setNotice(null);
     try {
       await login({
         email: data.email,
         password: data.password,
         remember: data.rememberMe,
       });
-    } catch {
+    } catch (error) {
       // useAuth has already shown the reason
+      setNotice(subscriptionEndedMessage((error as { response?: { data?: unknown } })?.response?.data));
     } finally {
       setIsLoading(false);
     }
@@ -153,6 +164,12 @@ export default function LoginPage() {
                 Sign in to your workspace to continue
               </p>
             </div>
+
+            {notice && (
+              <div role="alert" className="mb-6 rounded-[10px] border border-red-200 bg-red-50 px-4 py-3 text-sm leading-relaxed text-red-800">
+                {notice}
+              </div>
+            )}
 
             <form onSubmit={handleSubmit(onSubmit)} className="space-y-5">
               {/* Email */}

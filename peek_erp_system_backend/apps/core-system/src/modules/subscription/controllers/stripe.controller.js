@@ -25,7 +25,7 @@ class StripeController {
       const stripe = getStripe();
       const secret = requireWebhookSecret();
       const sig = req.headers['stripe-signature'];
-      const event = stripe.webhooks.constructEvent(req.body, sig, secret);
+      const event = stripe.webhooks.constructEvent(req.rawBody, sig, secret);
 
       const result = await StripeCheckoutService.handleWebhookEvent(event);
       return res.json({ received: true, ...result });

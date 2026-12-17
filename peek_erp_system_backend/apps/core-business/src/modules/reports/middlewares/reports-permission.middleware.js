@@ -1,4 +1,5 @@
 const ApiError = require('../../../utils/ApiError');
+const { planOf } = require('../../../utils/plan');
 
 function normalizeCode(code) {
   return String(code || '')
@@ -53,6 +54,7 @@ function buildActor(req) {
     isSystem,
     isSuperAdmin,
     isBranchManager,
+    plan: planOf(req),
   };
 }
 

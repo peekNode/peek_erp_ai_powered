@@ -304,6 +304,7 @@ It makes a backup of the data first. Backups stay in `backups/`; copy them to an
 |---|---|
 | [docs/database](docs/database/README.md) | all tables and diagrams |
 | [docs/ai-assistant.md](docs/ai-assistant.md) | AI services and their cost, prompts, approvals, how tokens are saved |
+| [docs/subscriptions.md](docs/subscriptions.md) | plans, grace period and block, payments, reminders |
 | [docs/client-demo.md](docs/client-demo.md) | PeekMart demo: logins, role model, what to show |
 | [docker/seed/supermarket](docker/seed/supermarket/README.md) | supermarket data, with planted situations to test against |
 | [docs/development.md](docs/development.md) | notes for developers, known behaviour, changes to the original project |

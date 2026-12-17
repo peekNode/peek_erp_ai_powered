@@ -1,12 +1,14 @@
 const http = require('http');
+const logger = require('../globals/logger');
 const response = require('../utils/response');
 
 const CORE_SYSTEM_HOST = process.env.CORE_SYSTEM_HOST || 'localhost';
 const CORE_SYSTEM_PORT = parseInt(process.env.CORE_SYSTEM_PORT || '7001', 10);
 
-const CACHE_TTL_MS = parseInt(process.env.SUBSCRIPTION_GUARD_CACHE_TTL_MS || '60000', 10);
-const cache = new Map(); // businessId -> { ok, expiresAt, payload }
+const CACHE_TTL_MS = parseInt(process.env.SUBSCRIPTION_GUARD_CACHE_TTL_MS || '15000', 10);
+const cache = new Map(); // userId -> { status, expiresAt }
 
+/** Reachable for a business that has not bought a plan yet. */
 function isBypassedPath(path) {
   if (!path) return true;
   return (
@@ -51,16 +53,16 @@ function isSuperAdmin(req) {
 }
 
 /**
- * Service-to-service check about the business itself. It must not depend on who is
- * asking: the answer is cached for every user of the business.
+ * Asks core-system about the business the user belongs to. The x-business-id header is not used:
+ * the browser could change or leave it out.
  */
-function fetchSubscriptionStatus(businessId) {
+function fetchSubscriptionStatus(userId) {
   return new Promise((resolve, reject) => {
     const req = http.request(
       {
         hostname: CORE_SYSTEM_HOST,
         port: CORE_SYSTEM_PORT,
-        path: `/cs/internal/subscription-status?business_uuid=${encodeURIComponent(businessId)}`,
+        path: `/cs/internal/subscription-status?user_uuid=${encodeURIComponent(userId)}`,
         method: 'GET',
         headers: {
           'x-gateway-secret': process.env.GATEWAY_SECRET || 'peek-erp-gateway-secret-2025',
@@ -73,10 +75,10 @@ function fetchSubscriptionStatus(businessId) {
         res.on('end', () => {
           try {
             const parsed = JSON.parse(body);
-            if (res.statusCode !== 200 || typeof parsed?.data?.active !== 'boolean') {
+            if (res.statusCode !== 200 || typeof parsed?.data?.state !== 'string') {
               return reject(new Error(`subscription check failed (${res.statusCode})`));
             }
-            return resolve(parsed.data.active);
+            return resolve(parsed.data);
           } catch (e) {
             return reject(e);
           }
@@ -90,37 +92,46 @@ function fetchSubscriptionStatus(businessId) {
   });
 }
 
+async function getStatus(userId) {
+  const hit = cache.get(userId);
+  if (hit && hit.expiresAt > Date.now()) return hit.status;
+  const status = await fetchSubscriptionStatus(userId);
+  if (cache.size > 5000) cache.clear();
+  cache.set(userId, { status, expiresAt: Date.now() + CACHE_TTL_MS });
+  return status;
+}
+
+/**
+ * After the grace period nothing works for a business any more, whatever token its users still
+ * have. During the grace period everything works.
+ */
 function subscriptionGuard() {
   return async (req, res, next) => {
+    if (req.method === 'OPTIONS') return next();
+    const userId = req.user?.id;
+    if (!userId) return next(); // auth middleware will handle protected routes elsewhere
+    if (isSuperAdmin(req)) return next();
+    // Signing in and out
+    if (req.path.startsWith('/api/v1/auth')) return next();
+
+    let status;
     try {
-      if (req.method === 'OPTIONS') return next();
-      if (!req.user) return next(); // auth middleware will handle protected routes elsewhere
-      if (isSuperAdmin(req)) return next();
-      if (isBypassedPath(req.path)) return next();
+      status = await getStatus(userId);
+    } catch (err) {
+      // Business requests are checked again in business-access.middleware, which then refuses
+      logger.error('Subscription check failed', { error: err.message });
+      return next();
+    }
 
-      const businessId = req.headers['x-business-id'];
-      if (!businessId) return next();
-
-      const cached = cache.get(businessId);
-      const now = Date.now();
-      if (cached && cached.expiresAt > now) {
-        if (cached.ok) return next();
-        return response.error(res, req, 403, 'Active subscription required', {
-          code: 'SUBSCRIPTION_REQUIRED',
-        });
-      }
-
-      const ok = await fetchSubscriptionStatus(businessId);
-      cache.set(businessId, { ok, expiresAt: now + CACHE_TTL_MS });
-
-      if (ok) return next();
+    if (status.state === 'blocked') {
+      return response.error(res, req, 403, status.message, { code: 'SUBSCRIPTION_ENDED' });
+    }
+    if (status.state === 'none' && req.headers['x-business-id'] && !isBypassedPath(req.path)) {
       return response.error(res, req, 403, 'Active subscription required', {
         code: 'SUBSCRIPTION_REQUIRED',
       });
-    } catch (_e) {
-      // Never block business flow on guard failure; allow request through.
-      return next();
     }
+    return next();
   };
 }
 

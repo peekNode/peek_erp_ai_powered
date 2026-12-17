@@ -24,38 +24,24 @@ const { requireRoleType } = require('../../../middlewares/rbac.middleware');
  *     description: Business subscription lifecycle management
  */
 
+const platform = requireRoleType('super_admin', 'admin');
+const billing = requireRoleType('super_admin', 'admin', 'owner');
+
 // ── Read operations ───────────────────────────────────────────────────────────
-router.get(
-  '/active',
-  requireRoleType('super_admin', 'admin', 'owner'),
-  SubscriptionController.getActive,
-);
+router.get('/active', billing, SubscriptionController.getActive);
+// State, limits and usage: the banner and the subscription page
+router.get('/summary', billing, SubscriptionController.getSummary);
+// Every business with its state
+router.get('/overview', platform, SubscriptionController.getOverview);
+router.get('/', billing, SubscriptionController.listByBusiness);
 
-router.get(
-  '/',
-  requireRoleType('super_admin', 'admin', 'owner'),
-  SubscriptionController.listByBusiness,
-);
+// ── The business itself: stop, or take the stop back ──────────────────────────
+router.patch('/:uuid/cancel', requireRoleType('super_admin', 'owner'), SubscriptionController.cancel);
+router.patch('/:uuid/resume', requireRoleType('super_admin', 'owner'), SubscriptionController.resume);
 
-// ── Write operations ──────────────────────────────────────────────────────────
-router.post('/', requireRoleType('super_admin', 'admin', 'owner'), SubscriptionController.create);
-
-router.patch(
-  '/:uuid/upgrade',
-  requireRoleType('super_admin', 'owner'),
-  SubscriptionController.upgradeDowngrade,
-);
-
-router.patch(
-  '/:uuid/cancel',
-  requireRoleType('super_admin', 'owner'),
-  SubscriptionController.cancel,
-);
-
-router.patch(
-  '/:uuid/resume',
-  requireRoleType('super_admin', 'owner'),
-  SubscriptionController.resume,
-);
+// ── Whatever gives access without a checked payment: super admin only ─────────
+router.post('/', requireRoleType('super_admin'), SubscriptionController.create);
+router.patch('/:uuid/upgrade', requireRoleType('super_admin'), SubscriptionController.change);
+router.post('/:uuid/renew', requireRoleType('super_admin'), SubscriptionController.renew);
 
 module.exports = router;

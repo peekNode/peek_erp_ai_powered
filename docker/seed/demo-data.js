@@ -222,32 +222,21 @@ async function phaseSetup() {
   }
   log(`staff users: ${STAFF.length}`);
 
-  // Subscription plans + an active subscription for the business. The gateway blocks
-  // business users without one, so this must come before any owner call.
+  // Business users are blocked without a subscription, so this must come before any owner call.
+  // The plans themselves come from the core-system migrations.
   const plans = rowsOf(await api('GET', '/subscription-plans'));
-  const wanted = [
-    { name: 'Starter', plan_type: 'paid', billing_cycle: 'monthly', price: 4900, description: '1 branch, 3 users, core POS and inventory' },
-    { name: 'Business', plan_type: 'paid', billing_cycle: 'monthly', price: 14900, description: 'Up to 5 branches, 25 users, analytics and installments' },
-    { name: 'Enterprise', plan_type: 'enterprise', billing_cycle: 'yearly', price: 450000, description: 'Unlimited branches and users, priority support' },
-  ];
-  const planIds = {};
-  for (const p of wanted) {
-    let plan = plans.find((x) => x.name === p.name);
-    if (!plan) plan = dataOf(await api('POST', '/subscription-plans', { ...p, currency_code: 'LKR', is_active: true }, { allowFail: true }));
-    planIds[p.name] = idOf(plan);
-  }
   const subs = rowsOf(await api('GET', `/subscriptions?business_id=${businessId}`, undefined, { allowFail: true }));
-  if (!subs.length && planIds.Business) {
-    const start = new Date(Date.now() - (DAYS + 2) * 86400000).toISOString().slice(0, 10);
+  if (!subs.length) {
+    const isoDay = (offset) => new Date(Date.now() + offset * 86400000).toISOString().slice(0, 10);
     const r = await api('POST', '/subscriptions', {
       business_id: businessId,
-      subscription_plan_uuid: planIds.Business,
-      start_date: start,
-      currency_code: 'LKR',
+      subscription_plan_uuid: idOf(plans.find((p) => p.name === 'Enterprise')),
+      start_date: isoDay(-(DAYS + 2)),
+      end_date: isoDay(30),
       price_at_subscription: 14900,
-      status: 'active',
+      limits: { max_users: 25, max_branches: 5, ai_monthly_tokens: 5000000 },
     }, { allowFail: true });
-    log(r.__error ? `subscription not created: ${r.message}` : 'active "Business" subscription created');
+    log(r.__error ? `subscription not created: ${r.message}` : 'active "Enterprise" subscription created');
   }
 
   // Cashier custom role — created and granted by the owner, as a business would

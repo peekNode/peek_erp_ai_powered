@@ -4,6 +4,7 @@ const ApiError = require('../../../utils/ApiError');
 const { UserSecurity, User } = require('../../../models');
 const TokenService = require('./token.service');
 const AuditService = require('./audit.service');
+const SubscriptionAccess = require('../../subscription/services/subscriptionAccess.service');
 
 const APP_NAME = 'PeekERP';
 
@@ -158,6 +159,7 @@ class TwoFactorService {
     const { User: UserModel } = require('../../../models');
     const user = await UserModel.findByPk(userUuid);
     if (!user || user.status !== 'active') throw ApiError.unauthorized('User not available');
+    await SubscriptionAccess.assertMaySignIn(user);
 
     const accessToken = TokenService.generateAccessToken(user);
     const refreshToken = TokenService.generateRefreshToken(user, { remember: options.remember });

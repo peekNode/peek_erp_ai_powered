@@ -9,27 +9,20 @@
 const { Payment, Subscription, Card, sequelize } = require('../../../models');
 const { Op } = require('sequelize');
 const ApiError = require('../../../utils/ApiError');
-const { PAYMENT_STATUS, SUBSCRIPTION_STATUS } = require('../constants/subscription.constants');
+const { PAYMENT_STATUS, NOTIFICATION_TYPE } = require('../constants/subscription.constants');
 const PaymentProvider = require('./paymentProvider.service');
-const {
-  notifyPaymentSuccess,
-  notifyPaymentFailed,
-  notifyGracePeriodStarted,
-} = require('../../../services/notificationClient.service');
+const ScopeService = require('../../rbac/services/scope.service');
+const { notify } = require('./subscriptionNotifier.service');
 
 class PaymentService {
   // ─────────────────────────────────────────────────────────────
   // Helpers
   // ─────────────────────────────────────────────────────────────
 
+  /** The payment must be of the given business, and the caller must belong to it. */
   static _assertBusinessOwnership(payment, requestedBusinessId, actorContext) {
-    if (
-      actorContext.highestRoleType === 'system' ||
-      actorContext.highestRoleType === 'super_admin'
-    ) {
-      return;
-    }
-    if (payment.business_id !== requestedBusinessId) {
+    ScopeService.assertBusinessInScope(actorContext, payment.business_id);
+    if (requestedBusinessId && payment.business_id !== requestedBusinessId) {
       throw ApiError.forbidden(
         'Access denied: payment belongs to a different business',
         'CROSS_BUSINESS_ACCESS',
@@ -42,7 +35,8 @@ class PaymentService {
   // ─────────────────────────────────────────────────────────────
 
   /**
-   * Create a new payment. Idempotent: if a payment with the same
+   * Record a payment (super admin only, the provider behind it is a stand-in). It does not extend
+   * the subscription; that is SubscriptionService.renewSubscription. Idempotent: if a payment with the same
    * invoice_number + business_id + succeeded status already exists, return it.
    *
    * Wraps the provider charge and DB insert in a Sequelize transaction to
@@ -126,25 +120,21 @@ class PaymentService {
         { userId: actorContext.userUuid, transaction: t },
       );
 
-      // Update subscription status to active if it was past_due
-      if (subscription.status === SUBSCRIPTION_STATUS.PAST_DUE) {
-        await subscription.update(
-          { status: SUBSCRIPTION_STATUS.ACTIVE, grace_period_ends_at: null },
-          { userId: actorContext.userUuid, transaction: t },
-        );
-      }
-
       await t.commit();
 
       // Non-blocking notification
-      notifyPaymentSuccess(business_id, parseFloat(amount), subscription.currency_code || 'USD');
+      notify(business_id, {
+        type: NOTIFICATION_TYPE.PAYMENT_SUCCESS,
+        title: 'Payment recorded',
+        message: `A subscription payment of ${subscription.currency_code} ${parseFloat(amount)} was recorded.`,
+      });
 
       return payment;
     } catch (err) {
       await t.rollback();
 
       // Record the failed attempt in the DB (outside transaction since it rolled back)
-      const failedPayment = await Payment.create(
+      await Payment.create(
         {
           business_id,
           subscription_uuid,
@@ -161,15 +151,13 @@ class PaymentService {
         { userId: actorContext.userUuid },
       ).catch(() => null); // Best-effort
 
-      notifyPaymentFailed(
-        business_id,
-        parseFloat(amount),
-        subscription.currency_code || 'USD',
-        err.message,
-      );
-
-      // Run failed payment lifecycle
-      await this.handleFailedPayment(subscription_uuid, err.message).catch(() => {});
+      // A failed payment takes nothing away: access follows the dates of the subscription
+      notify(business_id, {
+        type: NOTIFICATION_TYPE.PAYMENT_FAILED,
+        title: 'Payment failed',
+        message: `A subscription payment of ${subscription.currency_code} ${parseFloat(amount)} failed: ${err.message}`,
+        priority: 'HIGH',
+      });
 
       throw ApiError.badRequest(`Payment processing failed: ${err.message}`, 'PAYMENT_FAILED');
     }
@@ -187,6 +175,7 @@ class PaymentService {
    * @param {object} actorContext
    */
   static async getPaymentHistory(businessId, filters = {}, actorContext) {
+    ScopeService.assertBusinessInScope(actorContext, businessId);
     const { status, subscription_uuid, date_from, date_to, page = 1, limit = 20 } = filters;
 
     const safePage = Math.max(1, parseInt(page, 10));
@@ -303,57 +292,6 @@ class PaymentService {
   }
 
   // ─────────────────────────────────────────────────────────────
-  // Handle Failed Payment (Subscription Lifecycle)
-  // ─────────────────────────────────────────────────────────────
-
-  /**
-   * Called when a payment fails. Marks the subscription as past_due
-   * and starts the grace period countdown.
-   *
-   * @param {string} subscriptionUuid
-   * @param {string} failureReason
-   */
-  static async handleFailedPayment(subscriptionUuid, failureReason) {
-    const subscription = await Subscription.findByPk(subscriptionUuid);
-    if (!subscription) return;
-
-    if (
-      [SUBSCRIPTION_STATUS.CANCELLED, SUBSCRIPTION_STATUS.EXPIRED].includes(subscription.status)
-    ) {
-      return; // Already in terminal state
-    }
-
-    // Fetch plan for grace_period_days
-    const plan =
-      (await subscription.getPlan?.()) ||
-      (await require('../../../models').SubscriptionPlan.findByPk(
-        subscription.subscription_plan_uuid,
-      ));
-
-    const gracePeriodDays = plan?.grace_period_days || 0;
-    const gracePeriodEndsAt =
-      gracePeriodDays > 0
-        ? (() => {
-            const d = new Date();
-            d.setDate(d.getDate() + gracePeriodDays);
-            return d;
-          })()
-        : null;
-
-    await subscription.update({
-      status: SUBSCRIPTION_STATUS.PAST_DUE,
-      grace_period_ends_at: gracePeriodEndsAt,
-    });
-
-    if (gracePeriodEndsAt) {
-      notifyGracePeriodStarted(
-        subscription.business_id,
-        gracePeriodEndsAt.toISOString().split('T')[0],
-      );
-    }
-  }
-
-  // ─────────────────────────────────────────────────────────────
   // Attach Payment to Subscription
   // ─────────────────────────────────────────────────────────────
 
@@ -370,6 +308,10 @@ class PaymentService {
 
     const subscription = await Subscription.findByPk(subscriptionUuid);
     if (!subscription) throw ApiError.notFound('Subscription not found', 'SUBSCRIPTION_NOT_FOUND');
+
+    if (subscription.business_id !== payment.business_id) {
+      throw ApiError.badRequest('Payment and subscription belong to different businesses', 'CROSS_BUSINESS_ACCESS');
+    }
 
     await payment.update(
       { subscription_uuid: subscriptionUuid },

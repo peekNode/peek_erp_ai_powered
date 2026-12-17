@@ -111,6 +111,10 @@ const REPORTS = [
   },
 ];
 
+/** What plans with "basic" reports include. */
+const BASIC_REPORTS = ['sales.daily', 'sales.product', 'stock.current', 'stock.low'];
+
 module.exports = {
   REPORTS,
+  BASIC_REPORTS,
 };

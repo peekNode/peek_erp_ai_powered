@@ -40,6 +40,8 @@ jest.mock('../../services/audit.service', () => ({
   log: jest.fn(),
 }));
 
+jest.mock('../../../subscription/services/subscriptionAccess.service', () => ({ assertMaySignIn: jest.fn() }));
+
 describe('AuthService', () => {
   const createUser = () => ({
     uuid: '550e8400-e29b-41d4-a716-446655440000',

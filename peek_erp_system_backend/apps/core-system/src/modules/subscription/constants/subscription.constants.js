@@ -60,6 +60,8 @@ const PAYMENT_PROVIDER = Object.freeze({
 const NOTIFICATION_TYPE = Object.freeze({
   SUBSCRIPTION_CREATED: 'SUBSCRIPTION_CREATED',
   TRIAL_ENDING_SOON: 'TRIAL_ENDING_SOON',
+  SUBSCRIPTION_ENDING_SOON: 'SUBSCRIPTION_ENDING_SOON',
+  SUBSCRIPTION_CHANGED: 'SUBSCRIPTION_CHANGED',
   PAYMENT_SUCCESS: 'PAYMENT_SUCCESS',
   PAYMENT_FAILED: 'PAYMENT_FAILED',
   GRACE_PERIOD_STARTED: 'GRACE_PERIOD_STARTED',
@@ -71,11 +73,29 @@ const NOTIFICATION_TYPE = Object.freeze({
   BANK_TRANSFER_REJECTED: 'BANK_TRANSFER_REJECTED',
 });
 
-// Helper: days to add for next billing date based on billing cycle
-const BILLING_CYCLE_DAYS = Object.freeze({
-  [BILLING_CYCLE.MONTHLY]: 30,
-  [BILLING_CYCLE.YEARLY]: 365,
-  [BILLING_CYCLE.CUSTOM]: 0, // must be set manually
+// How far a business may use the system, worked out from the dates of its subscription
+const ACCESS_STATE = Object.freeze({
+  NONE: 'none', // never had a subscription: may sign in to buy one, but not run the shop
+  ACTIVE: 'active',
+  ENDING_SOON: 'ending_soon',
+  GRACE: 'grace', // ended, still works for some days
+  BLOCKED: 'blocked', // grace period is over: nobody of the business can sign in
+});
+
+/** Plans are sold in this currency. */
+const PLAN_CURRENCY = (process.env.SUBSCRIPTION_CURRENCY || 'LKR').toUpperCase();
+
+/** Parts of the system that "core" plans do not include: module -> permission prefixes. */
+const EXTRA_MODULES = Object.freeze({
+  installments: ['BACKEND:RETAIL:INSTALLMENT:'],
+  analytics: ['BACKEND:OVERVIEW:DAILY_ANALYTICS:'],
+});
+
+/** Values a plan can have in `feature_config`. A plan without them includes everything. */
+const FEATURE_OPTIONS = Object.freeze({
+  modules: ['core', 'all'],
+  reports: ['basic', 'advanced', 'dedicated'],
+  support: ['standard', 'priority', 'dedicated'],
 });
 
 module.exports = {
@@ -87,5 +107,8 @@ module.exports = {
   CARD_BRAND,
   PAYMENT_PROVIDER,
   NOTIFICATION_TYPE,
-  BILLING_CYCLE_DAYS,
+  ACCESS_STATE,
+  PLAN_CURRENCY,
+  EXTRA_MODULES,
+  FEATURE_OPTIONS,
 };

@@ -13,6 +13,8 @@ jest.mock('../../../models', () => ({
   },
 }));
 
+jest.mock('../../subscription/services/subscriptionAccess.service', () => ({ assertRoomForBranch: jest.fn() }));
+
 const { Branch, Business } = require('../../../models');
 const BranchService = require('./branch.service');
 

@@ -99,17 +99,17 @@ class SubscriptionController {
    *       400:
    *         description: Invalid plan or subscription state
    */
-  static async upgradeDowngrade(req, res, next) {
+  static async change(req, res, next) {
     try {
       SubscriptionValidator.validateUuid(req.params.uuid, 'subscription uuid');
-      SubscriptionValidator.validateUpgradeDowngrade(req.body);
+      SubscriptionValidator.validateChange(req.body);
       const actor = buildActorContext(req);
-      const subscription = await SubscriptionService.upgradeDowngrade(
+      const subscription = await SubscriptionService.changeSubscription(
         actor,
         req.params.uuid,
         req.body,
       );
-      return res.json(ApiResponse.success(subscription, 'Subscription plan changed successfully'));
+      return res.json(ApiResponse.success(subscription, 'Subscription changed successfully'));
     } catch (err) {
       next(err);
     }
@@ -191,7 +191,6 @@ class SubscriptionController {
       const subscription = await SubscriptionService.resumeSubscription(
         actor,
         req.params.uuid,
-        req.body,
       );
       return res.json(ApiResponse.success(subscription, 'Subscription resumed successfully'));
     } catch (err) {
@@ -257,6 +256,37 @@ class SubscriptionController {
       return res.json(
         ApiResponse.success(subscription, 'Active subscription retrieved successfully'),
       );
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  static async renew(req, res, next) {
+    try {
+      SubscriptionValidator.validateUuid(req.params.uuid, 'subscription uuid');
+      const dto = SubscriptionValidator.validateRenew(req.body);
+      const subscription = await SubscriptionService.renewSubscription(buildActorContext(req), req.params.uuid, dto);
+      return res.json(ApiResponse.success(subscription, 'Subscription renewed successfully'));
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  static async getSummary(req, res, next) {
+    try {
+      const { business_id } = req.query;
+      SubscriptionValidator.validateUuid(business_id, 'business_id');
+      const summary = await SubscriptionService.getSummary(business_id, buildActorContext(req));
+      return res.json(ApiResponse.success(summary, 'Subscription summary retrieved successfully'));
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  static async getOverview(req, res, next) {
+    try {
+      const rows = await SubscriptionService.listOverview();
+      return res.json(ApiResponse.success(rows, 'Subscriptions of all businesses retrieved successfully'));
     } catch (err) {
       next(err);
     }

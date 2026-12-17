@@ -1,7 +1,8 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { CheckCircle2, Loader2 } from 'lucide-react';
+import { PLAN_CHOSEN } from './PricingCards';
 import { contactService, type RequestType } from '@/services/contact.service';
 
 const TYPES: { value: RequestType; label: string; text: string }[] = [
@@ -16,6 +17,7 @@ export function RequestForm() {
   const [type, setType] = useState<RequestType>('demo');
   const [state, setState] = useState<'form' | 'sending' | 'sent'>('form');
   const [error, setError] = useState('');
+  const message = useRef<HTMLTextAreaElement>(null);
 
   // The buttons on the page link to #demo and #application
   useEffect(() => {
@@ -26,6 +28,18 @@ export function RequestForm() {
     read();
     window.addEventListener('hashchange', read);
     return () => window.removeEventListener('hashchange', read);
+  }, []);
+
+  // A plan chosen in the price list becomes the first line of the message
+  useEffect(() => {
+    const note = (e: Event) => {
+      setType('application');
+      if (!message.current) return;
+      const own = message.current.value.replace(/^Plan: .*\n?/, '');
+      message.current.value = `Plan: ${(e as CustomEvent<string>).detail}\n${own}`;
+    };
+    window.addEventListener(PLAN_CHOSEN, note);
+    return () => window.removeEventListener(PLAN_CHOSEN, note);
   }, []);
 
   async function submit(e: React.FormEvent<HTMLFormElement>) {
@@ -85,7 +99,7 @@ export function RequestForm() {
                 </select>
               </label>
               <label>Number of branches<input name="branch_count" type="number" min={1} max={10000} inputMode="numeric" className={input} /></label>
-              <label className="sm:col-span-2">Anything we should know?<textarea name="message" rows={3} maxLength={1000} className={input} /></label>
+              <label className="sm:col-span-2">Anything we should know?<textarea ref={message} name="message" rows={3} maxLength={1000} className={input} /></label>
             </div>
             {/* Invisible to people; programs that fill in every field give themselves away */}
             <div aria-hidden="true" className="absolute -left-[9999px] h-0 overflow-hidden">

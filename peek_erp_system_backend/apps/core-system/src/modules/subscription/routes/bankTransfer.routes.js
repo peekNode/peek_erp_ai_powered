@@ -11,7 +11,7 @@ const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 
 // Business owner/admin submits bank transfer proof
 router.post(
   '/submit',
-  requireRoleType('super_admin', 'admin', 'owner'),
+  requireRoleType('super_admin', 'owner'),
   upload.single('receipt'),
   BankTransferController.submit,
 );

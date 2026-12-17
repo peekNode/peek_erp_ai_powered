@@ -1,35 +1,33 @@
 'use strict';
 
 /**
- * Internal subscription check (gateway-secret only, no JWT).
+ * Subscription state of a user's business, for the API gateway (gateway-secret only, no JWT).
+ * The business comes from the user's account, not from a header the browser can change.
  *
- * The gateway's subscription guard asks about a *business*, for any signed-in user.
- * The public GET /subscriptions/active is limited to owners and admins, so using it
- * made the guard read a cashier's 403 as "no subscription".
- *
- * GET /cs/internal/subscription-status?business_uuid=  → { active }
+ * GET /cs/internal/subscription-status?user_uuid=
+ *  → { state, message } state: platform | none | active | ending_soon | grace | blocked
  */
 
 const express = require('express');
-const { Op } = require('sequelize');
-const { Subscription } = require('../../../models');
 const ApiResponse = require('../../../utils/ApiResponse');
 const ApiError = require('../../../utils/ApiError');
-const { SUBSCRIPTION_STATUS } = require('../constants/subscription.constants');
+const RbacResolverService = require('../../rbac/services/rbac-resolver.service');
+const Access = require('../services/subscriptionAccess.service');
+const { ACCESS_STATE } = require('../constants/subscription.constants');
 
 const router = express.Router();
 
 router.get('/', async (req, res, next) => {
   try {
-    const { business_uuid: businessUuid } = req.query;
-    if (!businessUuid) throw ApiError.badRequest('business_uuid is required', 'VALIDATION_ERROR');
-    const count = await Subscription.count({
-      where: {
-        business_id: businessUuid,
-        status: { [Op.in]: [SUBSCRIPTION_STATUS.ACTIVE, SUBSCRIPTION_STATUS.TRIALING] },
-      },
-    });
-    return res.json(ApiResponse.success({ active: count > 0 }, 'Subscription status retrieved'));
+    const { user_uuid: userUuid } = req.query;
+    if (!userUuid) throw ApiError.badRequest('user_uuid is required', 'VALIDATION_ERROR');
+    const ctx = await RbacResolverService.resolveUserContext(userUuid);
+    if (ctx.isPlatform || !ctx.businessUuid) {
+      return res.json(ApiResponse.success({ state: 'platform', message: null }));
+    }
+    const access = await Access.getAccess(ctx.businessUuid);
+    const message = access.state === ACCESS_STATE.BLOCKED ? Access.blockedMessage(access) : null;
+    return res.json(ApiResponse.success({ state: access.state, message }));
   } catch (err) {
     return next(err);
   }

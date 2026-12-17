@@ -1,3 +1,4 @@
+import { useAuthStore } from '../store/authStore';
 import { getRefreshToken } from './session';
 import apiClient from './apiClient';
 import { API_ROUTES } from '@/constants/routes';
@@ -66,9 +67,10 @@ export const authService = {
   },
 
   async mePermissions(): Promise<string[]> {
-    const response = await apiClient.get<ApiResponse<{ permissions: string[] }>>(
+    const response = await apiClient.get<ApiResponse<{ permissions: string[]; locked_modules?: string[] }>>(
       API_ROUTES.AUTH.ME_PERMISSIONS,
     );
+    useAuthStore.getState().updateUser({ lockedModules: response.data.data?.locked_modules || [] });
     return normalizePermissionList(response.data.data?.permissions || []);
   },
 

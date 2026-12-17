@@ -1,10 +1,21 @@
 import apiClient from './apiClient';
 
+export type PlanFeatures = {
+  modules?: 'core' | 'all';
+  reports?: 'basic' | 'advanced' | 'dedicated';
+  support?: 'standard' | 'priority' | 'dedicated';
+  ai_monthly_tokens?: number | null;
+};
+
 export type SubscriptionPlan = {
   uuid: string;
   name: string;
   description?: string | null;
-  price: string | number;
+  /** null: agreed individually */
+  price: string | number | null;
+  max_users?: number | null;
+  max_branches?: number | null;
+  feature_config?: PlanFeatures | null;
   plan_type?: 'free' | 'trial' | 'paid' | 'enterprise';
   billing_cycle: 'monthly' | 'yearly' | 'custom';
   trial_days?: number;
@@ -24,7 +35,8 @@ export type Subscription = {
   next_billing_date?: string | null;
   currency_code: string;
   price_at_subscription: string | number;
-  plan?: SubscriptionPlan & { max_branches?: number | null; max_users?: number | null };
+  plan?: SubscriptionPlan;
+  business?: { uuid: string; name: string };
 };
 
 export type Payment = {
@@ -41,6 +53,45 @@ export type Payment = {
   bank_reference?: string | null;
   payer_name?: string | null;
   review_note?: string | null;
+  created_at?: string;
+  metadata?: { period?: { from: string; to: string } } | null;
+  subscription?: Subscription;
+};
+
+export type AccessState = 'none' | 'active' | 'ending_soon' | 'grace' | 'blocked';
+export type Limits = { max_users: number | null; max_branches: number | null; ai_monthly_tokens: number | null };
+
+export type SubscriptionAccess = {
+  state: AccessState;
+  /** Last paid day, YYYY-MM-DD */
+  end_date: string | null;
+  grace_ends_on: string | null;
+  days_left: number | null;
+  grace_days_left: number | null;
+  cancelled: boolean;
+  trial: boolean;
+  subscription_uuid: string | null;
+  plan: { uuid: string; name: string; plan_type: string; billing_cycle: 'monthly' | 'yearly' | 'custom' } | null;
+  price: number | null;
+  currency_code: string | null;
+  limits: Limits;
+  features: { modules: string; reports: string; support: string };
+};
+
+export type SubscriptionSummary = SubscriptionAccess & {
+  usage: { users: number; branches: number };
+  payment_in_review: boolean;
+};
+
+export type BusinessSubscription = SubscriptionAccess & {
+  business: { uuid: string; name: string; email?: string | null; phone?: string | null };
+};
+
+export type SubscriptionTerms = {
+  subscription_plan_uuid?: string;
+  price_at_subscription?: number;
+  end_date?: string;
+  limits?: Limits;
 };
 
 export async function listSubscriptionPlans() {
@@ -69,10 +120,30 @@ export async function deleteSubscriptionPlan(uuid: string) {
   return (res.data as any)?.data as { uuid: string; message?: string };
 }
 
-export async function getActiveSubscription(businessId: string) {
-  const res = await apiClient.get('/subscriptions/active', { params: { business_id: businessId } });
-  return (res.data as any)?.data as Subscription;
-}
+const read = <T>(res: { data: unknown }) => (res.data as { data: T }).data;
+
+export const getSubscriptionSummary = async (businessId: string) =>
+  read<SubscriptionSummary>(await apiClient.get('/subscriptions/summary', { params: { business_id: businessId } }));
+
+export const listBusinessSubscriptions = async () =>
+  read<BusinessSubscription[]>(await apiClient.get('/subscriptions/overview'));
+
+export const createSubscription = async (businessId: string, terms: SubscriptionTerms) =>
+  read<Subscription>(await apiClient.post('/subscriptions', { business_id: businessId, ...terms }));
+
+export const changeSubscription = async (uuid: string, terms: SubscriptionTerms) =>
+  read<Subscription>(await apiClient.patch(`/subscriptions/${uuid}/upgrade`, terms));
+
+export const renewSubscription = async (
+  uuid: string,
+  payload: { periods?: number; end_date?: string; amount?: number; reference?: string },
+) => read<Subscription>(await apiClient.post(`/subscriptions/${uuid}/renew`, payload));
+
+export const cancelSubscription = async (uuid: string) =>
+  read<Subscription>(await apiClient.patch(`/subscriptions/${uuid}/cancel`, {}));
+
+export const resumeSubscription = async (uuid: string) =>
+  read<Subscription>(await apiClient.patch(`/subscriptions/${uuid}/resume`, {}));
 
 export async function listPayments(businessId: string) {
   const res = await apiClient.get('/payments', { params: { business_id: businessId } });
@@ -82,7 +153,6 @@ export async function listPayments(businessId: string) {
 export async function createStripeCheckoutSession(payload: {
   business_id: string;
   subscription_plan_uuid: string;
-  currency_code?: string;
   success_url?: string;
   cancel_url?: string;
 }) {

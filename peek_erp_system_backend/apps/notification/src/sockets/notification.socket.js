@@ -32,7 +32,7 @@ const initSocket = (server) => {
       `[Socket] User connected: ${socket.id} (User: ${socket.user.uuid || socket.user.user_uuid})`,
     );
 
-    const userId = socket.user.uuid || socket.user.user_uuid;
+    const userId = socket.user.sub || socket.user.uuid || socket.user.user_uuid;
     const role = socket.user.role;
     const businessId = socket.user.business_uuid || socket.user.business_id;
     const branchId = socket.user.branch_uuid || socket.user.branch_id;

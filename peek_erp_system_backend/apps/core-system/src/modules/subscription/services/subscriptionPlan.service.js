@@ -1,9 +1,9 @@
 'use strict';
 
-const { SubscriptionPlan } = require('../../../models');
+const { SubscriptionPlan, Subscription } = require('../../../models');
 const { Op } = require('sequelize');
 const ApiError = require('../../../utils/ApiError');
-const { PLAN_TYPE, BILLING_CYCLE } = require('../constants/subscription.constants');
+const { PLAN_TYPE, BILLING_CYCLE, PLAN_CURRENCY } = require('../constants/subscription.constants');
 
 class SubscriptionPlanService {
   /**
@@ -33,13 +33,13 @@ class SubscriptionPlanService {
 
     const resolvedVersion = parseInt(version || 1, 10);
 
-    // Prevent duplicate name + version
+    // Monthly and yearly versions of a plan share the name
     const existing = await SubscriptionPlan.findOne({
-      where: { name, version: resolvedVersion },
+      where: { name, billing_cycle, version: resolvedVersion },
     });
     if (existing) {
       throw ApiError.conflict(
-        `A subscription plan with name "${name}" and version ${resolvedVersion} already exists`,
+        `A ${billing_cycle} plan with name "${name}" and version ${resolvedVersion} already exists`,
         'DUPLICATE_PLAN',
       );
     }
@@ -93,13 +93,14 @@ class SubscriptionPlanService {
     }
 
     // Prevent version change that would create a duplicate
-    if (dto.version !== undefined || dto.name !== undefined) {
+    if (dto.version !== undefined || dto.name !== undefined || dto.billing_cycle !== undefined) {
       const newName = dto.name || plan.name;
       const newVersion = parseInt(dto.version || plan.version, 10);
 
       const collision = await SubscriptionPlan.findOne({
         where: {
           name: newName,
+          billing_cycle: dto.billing_cycle || plan.billing_cycle,
           version: newVersion,
           uuid: { [Op.ne]: uuid },
         },
@@ -146,6 +147,9 @@ class SubscriptionPlanService {
    */
   static async deletePlan(actorContext, uuid) {
     const plan = await this.getPlanByUuid(uuid);
+    if (await Subscription.count({ where: { subscription_plan_uuid: uuid } })) {
+      throw ApiError.conflict('Businesses have this plan. Set it to inactive instead, then nobody new can choose it.', 'PLAN_IN_USE');
+    }
 
     // Set deleted_by before paranoid destroy
     await plan.update({ deleted_by: actorContext.userUuid }, { userId: actorContext.userUuid });
@@ -214,6 +218,16 @@ class SubscriptionPlanService {
       throw ApiError.notFound('Subscription plan not found', 'PLAN_NOT_FOUND');
     }
     return plan;
+  }
+
+  /** What the website shows: only plans on offer, and only what a visitor may know. */
+  static async listOffered() {
+    const plans = await SubscriptionPlan.findAll({
+      where: { is_active: true, is_public: true },
+      attributes: ['uuid', 'name', 'billing_cycle', 'price', 'max_users', 'max_branches', 'feature_config', 'is_active', 'is_public'],
+      order: [['price', 'ASC']],
+    });
+    return plans.map((plan) => ({ ...plan.toJSON(), currency_code: PLAN_CURRENCY }));
   }
 }
 

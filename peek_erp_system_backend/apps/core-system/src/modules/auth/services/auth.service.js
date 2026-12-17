@@ -5,6 +5,7 @@ const PasswordService = require('./password.service');
 const LockoutService = require('./lockout.service');
 const TokenService = require('./token.service');
 const AuditService = require('./audit.service');
+const SubscriptionAccess = require('../../subscription/services/subscriptionAccess.service');
 
 class AuthService {
   /**
@@ -41,6 +42,9 @@ class AuthService {
     }
 
     await LockoutService.resetAttempts(security);
+
+    // After the password, so that strangers do not learn anything about the business
+    await SubscriptionAccess.assertMaySignIn(user);
 
     // ── 2FA Check ─────────────────────────────────────────────────────────
     if (security.two_factor_enabled) {
@@ -98,6 +102,8 @@ class AuthService {
     if (!user || user.status !== 'active' || user.is_deleted) {
       throw ApiError.unauthorized('Invalid refresh token');
     }
+
+    await SubscriptionAccess.assertMaySignIn(user);
 
     // Rotate: revoke old, issue new
     if (!(await TokenService.revokeToken(dbRecord))) {

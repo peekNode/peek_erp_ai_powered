@@ -1,5 +1,5 @@
 const ApiError = require('../../../utils/ApiError');
-const { REPORTS } = require('./reports.registry');
+const { REPORTS, BASIC_REPORTS } = require('./reports.registry');
 const ReportsSql = require('./reports.sql');
 const { safeFilePart, buildCsv, buildXlsx, buildPdf } = require('./reports.export');
 
@@ -31,7 +31,16 @@ function hasPerm(actor, perm) {
   return set.has(a) || set.has(b);
 }
 
+const inPlan = (actor, report) => actor.plan?.reports !== 'basic' || BASIC_REPORTS.includes(report.key);
+
 function enforceReportAccess(actor, report, mode) {
+  if (!inPlan(actor, report)) {
+    throw new ApiError(
+      403,
+      'PLAN_UPGRADE_REQUIRED',
+      `This report is not included in the ${actor.plan.name || 'current'} plan. Choose a larger plan to use it.`,
+    );
+  }
   if (actor.isSystem || actor.isSuperAdmin) return;
   const required = mode === 'export' ? report.permissions.export : report.permissions.read;
   if (!required) return;

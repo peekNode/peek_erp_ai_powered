@@ -6,19 +6,10 @@ const fs = require('fs');
 const ApiResponse = require('../../../utils/ApiResponse');
 const ApiError = require('../../../utils/ApiError');
 const { buildActorContext } = require('../../../middlewares/rbac.middleware');
-const { Payment, Subscription, SubscriptionPlan, sequelize } = require('../../../models');
-const {
-  PAYMENT_METHOD,
-  PAYMENT_PROVIDER,
-  PAYMENT_STATUS,
-  SUBSCRIPTION_STATUS,
-  BILLING_CYCLE_DAYS,
-} = require('../constants/subscription.constants');
-const {
-  notifyBankTransferSubmitted,
-  notifyBankTransferApproved,
-  notifyBankTransferRejected,
-} = require('../../../services/notificationClient.service');
+const { Payment, sequelize } = require('../../../models');
+const { PAYMENT_METHOD, PAYMENT_PROVIDER, PAYMENT_STATUS, NOTIFICATION_TYPE } = require('../constants/subscription.constants');
+const SubscriptionService = require('../services/subscription.service');
+const { notify } = require('../services/subscriptionNotifier.service');
 
 function ensureDir(dir) {
   fs.mkdirSync(dir, { recursive: true });
@@ -36,13 +27,6 @@ function saveReceipt({ businessId, originalName, buffer }) {
   return { publicUrl, absPath };
 }
 
-function calcNextBillingDate(fromDate, billingCycle) {
-  const days = BILLING_CYCLE_DAYS[billingCycle] || 30;
-  const date = new Date(fromDate);
-  date.setDate(date.getDate() + days);
-  return date;
-}
-
 class BankTransferController {
   // POST /cs/api/v1/subscriptions/bank-transfer/submit (multipart)
   static async submit(req, res, next) {
@@ -54,7 +38,6 @@ class BankTransferController {
         bank_reference,
         payer_name,
         amount,
-        currency_code,
       } = req.body || {};
       if (!business_id) throw ApiError.badRequest('business_id is required', 'VALIDATION_ERROR');
       if (!subscription_plan_uuid)
@@ -62,39 +45,25 @@ class BankTransferController {
       const file = req.file;
       if (!file) throw ApiError.badRequest('receipt file is required', 'VALIDATION_ERROR');
 
-      const plan = await SubscriptionPlan.findByPk(subscription_plan_uuid);
-      if (!plan) throw ApiError.notFound('Subscription plan not found', 'PLAN_NOT_FOUND');
-      if (!plan.is_active) throw ApiError.badRequest('Plan is inactive', 'PLAN_INACTIVE');
-
+      // Price and currency come from the plan; the form only says how much was transferred
+      const quote = await SubscriptionService.quote(actor, business_id, subscription_plan_uuid);
+      const { currency } = quote;
+      const amt = amount === undefined || amount === '' ? quote.amount : Number(amount);
+      if (!Number.isFinite(amt) || amt < quote.amount) {
+        throw ApiError.badRequest(
+          `The ${quote.plan.name} plan costs ${currency} ${quote.amount}. Please transfer the full amount.`,
+          'AMOUNT_TOO_LOW',
+        );
+      }
+      const waiting = await Payment.count({ where: { business_id, review_status: 'pending_review' } });
+      if (waiting) {
+        throw ApiError.conflict('A bank transfer of this business is already being checked', 'PAYMENT_IN_REVIEW');
+      }
       const now = new Date();
-      const nextBilling = calcNextBillingDate(now, plan.billing_cycle);
-      const currency = String(currency_code || 'USD').toUpperCase();
-      const amt =
-        amount !== undefined ? parseFloat(String(amount)) : parseFloat(String(plan.price || 0));
-      if (!Number.isFinite(amt) || amt <= 0)
-        throw ApiError.badRequest('amount must be > 0', 'VALIDATION_ERROR');
 
       const t = await sequelize.transaction();
       try {
-        const subscription = await Subscription.create(
-          {
-            business_id,
-            subscription_plan_uuid,
-            status: SUBSCRIPTION_STATUS.SUSPENDED,
-            start_date: now,
-            end_date: null,
-            next_billing_date: nextBilling,
-            trial_ends_at: null,
-            grace_period_ends_at: null,
-            auto_renew: true,
-            price_at_subscription: plan.price ?? amt,
-            currency_code: currency,
-            discount_percentage: 0,
-            tax_percentage: 0,
-            created_by: actor.userUuid,
-          },
-          { userId: actor.userUuid, transaction: t },
-        );
+        const subscription = await SubscriptionService.createPending(actor, business_id, quote, t);
 
         const { publicUrl } = saveReceipt({
           businessId: business_id,
@@ -123,7 +92,11 @@ class BankTransferController {
         );
 
         await t.commit();
-        notifyBankTransferSubmitted(business_id, amt, currency);
+        notify(business_id, {
+          type: NOTIFICATION_TYPE.BANK_TRANSFER_SUBMITTED,
+          title: 'Bank transfer submitted',
+          message: `A bank transfer of ${currency} ${amt} for the ${quote.plan.name} plan is waiting to be checked by the super admin.`,
+        });
         return res
           .status(201)
           .json(ApiResponse.success({ payment, subscription }, 'Bank transfer submitted'));
@@ -144,7 +117,9 @@ class BankTransferController {
         where: { payment_method: PAYMENT_METHOD.BANK_TRANSFER, review_status: status },
         order: [['created_at', 'DESC']],
         limit: 200,
-        include: [{ association: 'subscription' }],
+        include: [
+          { association: 'subscription', paranoid: false, include: [{ association: 'plan', paranoid: false }, { association: 'business', attributes: ['uuid', 'name'] }] },
+        ],
       });
       return res.json(ApiResponse.success(rows, 'Bank transfer submissions retrieved'));
     } catch (e) {
@@ -187,13 +162,6 @@ class BankTransferController {
         if (payment.review_status !== 'pending_review')
           throw ApiError.conflict('Payment is not pending review', 'INVALID_STATE');
 
-        const subscription = await Subscription.findByPk(payment.subscription_uuid, {
-          transaction: t,
-          lock: t.LOCK.UPDATE,
-        });
-        if (!subscription)
-          throw ApiError.notFound('Subscription not found', 'SUBSCRIPTION_NOT_FOUND');
-
         await payment.update(
           {
             review_status: 'approved',
@@ -205,17 +173,10 @@ class BankTransferController {
           { transaction: t },
         );
 
-        await subscription.update(
-          { status: SUBSCRIPTION_STATUS.ACTIVE, grace_period_ends_at: null },
-          { transaction: t },
-        );
+        const subscription = await SubscriptionService.activatePaid(payment, t);
 
         await t.commit();
-        notifyBankTransferApproved(
-          subscription.business_id,
-          parseFloat(payment.amount),
-          subscription.currency_code || 'USD',
-        );
+        SubscriptionService.announceRenewed(subscription);
         return res.json(ApiResponse.success({ payment, subscription }, 'Payment approved'));
       } catch (e) {
         await t.rollback();
@@ -254,7 +215,13 @@ class BankTransferController {
         );
 
         await t.commit();
-        notifyBankTransferRejected(payment.business_id, note);
+        notify(payment.business_id, {
+          type: NOTIFICATION_TYPE.BANK_TRANSFER_REJECTED,
+          title: 'Bank transfer rejected',
+          message: `The bank transfer for the subscription was rejected.${note ? ` Reason: ${note}` : ''} Please send it again.`,
+          priority: 'HIGH',
+          email: true,
+        });
         return res.json(ApiResponse.success(payment, 'Payment rejected'));
       } catch (e) {
         await t.rollback();

@@ -134,6 +134,12 @@ async function getAccess(key, args) {
   return data;
 }
 
+function startsInstallment(req) {
+  if (req.method === 'GET' || !/^\/api\/v1\/sales(\/|$)/.test(req.path)) return false;
+  const items = req.body?.items;
+  return Array.isArray(items) && items.some((i) => i?.use_installment || i?.installment);
+}
+
 const BRANCH_KEYS = ['branch_id', 'branch_uuid', 'source_branch_id'];
 
 function businessAccessGuard() {
@@ -141,6 +147,7 @@ function businessAccessGuard() {
     if (req.method === 'OPTIONS') return next();
     // Never trust a client-supplied scope header
     delete req.headers['x-branch-scope'];
+    delete req.headers['x-plan'];
 
     const userUuid = req.user?.id;
     if (!userUuid) {
@@ -215,11 +222,25 @@ function businessAccessGuard() {
         code: 'PERMISSION_UNMAPPED',
       });
     }
+    // Hire purchase can also be started from the till, by staff without rights to the module itself
+    const tillLocked = (access.plan?.locked_modules || []).includes('installments') && startsInstallment(req);
+    if (tillLocked || hasAny(access.plan?.locked_permissions || [], required)) {
+      return response.error(res, req, 403, `This is not included in the ${access.plan.name} plan. Choose a larger plan to use it.`, {
+        code: 'PLAN_UPGRADE_REQUIRED',
+      });
+    }
     if (!hasAny(access.permissions || [], required)) {
       return response.error(res, req, 403, `Insufficient permissions. Requires: ${required.join(' or ')}`, {
         code: 'PERMISSION_DENIED',
       });
     }
+
+    // What the plan allows, for the services behind (reports and AI assistant)
+    req.headers['x-plan'] = JSON.stringify({
+      name: access.plan?.name || null,
+      reports: access.plan?.reports || 'advanced',
+      ai_monthly_tokens: access.plan?.ai_monthly_tokens ?? null,
+    });
 
     // Downstream services see the live permission set, not the (possibly stale) JWT copy
     req.user.permissions = access.permissions;

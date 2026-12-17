@@ -9,6 +9,7 @@ import { businessService } from '@/services/business.service';
 import { userService } from '@/services/user.service';
 import { rbacService } from '@/services/rbac.service';
 import { listSubscriptionPlans } from '@/services/subscription.service';
+import { BusinessesNeedingAttention } from '@/components/subscription/BusinessesNeedingAttention';
 import { ROUTES } from '@/constants/routes';
 
 /**
@@ -54,6 +55,8 @@ export function PlatformDashboard() {
           </>
         )}
       </div>
+
+      <BusinessesNeedingAttention />
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
         {links.map(({ href, label, hint, icon: Icon }) => (

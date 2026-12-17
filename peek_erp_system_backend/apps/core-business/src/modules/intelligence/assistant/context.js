@@ -13,6 +13,7 @@ const { today } = require('../tools/periods');
 const { NAMES, detectLanguage } = require('../locales');
 const prompts = require('../prompts');
 const { redact } = require('../safety/redact');
+const { planOf } = require('../../../utils/plan');
 
 function permissionSet(header) {
   try {
@@ -34,6 +35,13 @@ async function buildContext(req, { branchId = null } = {}) {
   if (!branches.length) throw ApiError.forbidden('You have no access to any branch');
   const selectedBranch = branchId ? branches.find((b) => b.uuid === branchId) : null;
   if (branchId && !selectedBranch) throw ApiError.forbidden('This branch is outside your access');
+
+  // The plan of the business sets the upper limit; the business may choose a lower one (0 = none)
+  const planTokens = planOf(req).ai_monthly_tokens;
+  if (planTokens !== null) {
+    const allowed = Math.max(1, planTokens); // 0 would mean "no limit" below
+    settings.monthlyTokenLimit = settings.monthlyTokenLimit > 0 ? Math.min(settings.monthlyTokenLimit, allowed) : allowed;
+  }
 
   const permissions = permissionSet(req.headers['x-user-permissions']);
   const branchNames = new Map(directory.branches.map((b) => [b.uuid, b.name]));

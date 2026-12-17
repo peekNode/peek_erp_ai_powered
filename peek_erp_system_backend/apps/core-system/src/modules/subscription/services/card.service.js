@@ -8,6 +8,7 @@
 
 const { Card, sequelize } = require('../../../models');
 const ApiError = require('../../../utils/ApiError');
+const ScopeService = require('../../rbac/services/scope.service');
 
 class CardService {
   // ─────────────────────────────────────────────────────────────
@@ -15,12 +16,7 @@ class CardService {
   // ─────────────────────────────────────────────────────────────
 
   static _assertOwnership(card, businessId, actorContext) {
-    if (
-      actorContext.highestRoleType === 'system' ||
-      actorContext.highestRoleType === 'super_admin'
-    ) {
-      return;
-    }
+    ScopeService.assertBusinessInScope(actorContext, card.business_id);
     if (card.business_id !== businessId) {
       throw ApiError.forbidden(
         'Access denied: card belongs to a different business',
@@ -57,6 +53,8 @@ class CardService {
       billing_postal_code,
       billing_country,
     } = dto;
+
+    ScopeService.assertBusinessInScope(actorContext, business_id);
 
     // Prevent duplicate token for the same business (unique index in model)
     const existing = await Card.findOne({ where: { business_id, provider_token } });
@@ -152,6 +150,7 @@ class CardService {
    * @param {object} actorContext
    */
   static async listCards(businessId, actorContext) {
+    ScopeService.assertBusinessInScope(actorContext, businessId);
     return await Card.findAll({
       where: { business_id: businessId },
       order: [

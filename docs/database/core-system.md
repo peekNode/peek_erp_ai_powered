@@ -671,18 +671,18 @@ Plans that can be bought.
 | `billing_cycle` | enum | yes |  | How often it is paid: `monthly`, `yearly`, `custom` |
 | `price` | numeric(10,2) |  |  | Price per cycle |
 | `trial_days` | integer | yes |  | Free days |
-| `grace_period_days` | integer | yes |  | Days after a missed payment |
-| `max_users` | integer |  |  | Limit |
-| `max_branches` | integer |  |  | Limit |
+| `grace_period_days` | integer | yes |  | Days the system still works after the end |
+| `max_users` | integer |  |  | Limit, empty for none |
+| `max_branches` | integer |  |  | Limit, empty for none |
 | `max_storage_mb` | bigint |  |  | Limit |
-| `feature_config` | json |  |  | What is included |
+| `feature_config` | json |  |  | Modules, reports, support and AI tokens that are included |
 | `is_active` | boolean | yes |  | Off = kept, but not usable |
-| `is_public` | boolean | yes |  | Shown to customers |
+| `is_public` | boolean | yes |  | Offered to businesses |
 | `version` | integer | yes |  | Goes up with every change |
 
 Standard columns: `created_by`, `updated_by`, `deleted_by`, `created_at`, `updated_at`, `deleted_at`
 
-Indexes: `(is_active)` · `(is_active, is_public, plan_type)` · `(is_active, plan_type)` · `(is_public)` · unique `(name, plan_type)` · `(plan_type)`
+Indexes: `(is_active)` · `(is_active, is_public, plan_type)` · `(is_active, plan_type)` · `(is_public)` · unique `(name, billing_cycle, version) WHERE (deleted_at IS NULL)` · `(plan_type)`
 
 #### subscription
 
@@ -695,7 +695,7 @@ The plan of a business.
 | `subscription_plan_uuid` | uuid | yes | → [subscription_plan](#subscription_plan), blocks deleting | The plan |
 | `status` | enum | yes |  | Present state: `trialing`, `active`, `past_due`, `cancelled`, `expired`, `suspended` |
 | `start_date` | date | yes |  | First day |
-| `end_date` | date |  |  | Last day |
+| `end_date` | date |  |  | Last paid day, empty for no end |
 | `next_billing_date` | date |  |  | Next payment |
 | `cancelled_at` | timestamptz |  |  | When it was cancelled |
 | `cancellation_reason` | text |  |  | Why |
@@ -706,7 +706,7 @@ The plan of a business.
 | `currency_code` | char(3) | yes |  | Currency |
 | `discount_percentage` | numeric(5,2) | yes |  | Discount |
 | `tax_percentage` | numeric(5,2) | yes |  | Tax |
-| `metadata` | json |  |  | Extra details |
+| `metadata` | json |  |  | Limits agreed with the business and reminders already sent |
 
 Standard columns: `created_by`, `deleted_by`, `created_at`, `updated_at`, `deleted_at`
 

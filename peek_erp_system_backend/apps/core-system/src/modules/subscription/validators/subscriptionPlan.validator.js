@@ -1,12 +1,35 @@
 'use strict';
 
 const ApiError = require('../../../utils/ApiError');
-const { PLAN_TYPE, BILLING_CYCLE } = require('../constants/subscription.constants');
+const { PLAN_TYPE, BILLING_CYCLE, FEATURE_OPTIONS } = require('../constants/subscription.constants');
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 class SubscriptionPlanValidator {
+  /** Limits and features; null means without a limit. */
+  static validateContents(data) {
+    for (const key of ['max_users', 'max_branches', 'trial_days', 'grace_period_days']) {
+      const value = data[key];
+      if (value === undefined || (value === null && key.startsWith('max_'))) continue;
+      if (!Number.isInteger(Number(value)) || value === null || Number(value) < 0) {
+        throw ApiError.badRequest(`'${key}' must be a whole number`, 'VALIDATION_ERROR');
+      }
+    }
+    const features = data.feature_config;
+    if (!features) return;
+    for (const [key, allowed] of Object.entries(FEATURE_OPTIONS)) {
+      if (features[key] !== undefined && !allowed.includes(features[key])) {
+        throw ApiError.badRequest(`'${key}' must be one of: ${allowed.join(', ')}`, 'VALIDATION_ERROR');
+      }
+    }
+    const tokens = features.ai_monthly_tokens;
+    if (tokens !== undefined && tokens !== null && (!Number.isInteger(tokens) || tokens < 0)) {
+      throw ApiError.badRequest(`'ai_monthly_tokens' must be a whole number`, 'VALIDATION_ERROR');
+    }
+  }
+
   static validateCreate(data = {}) {
+    this.validateContents(data);
     const required = ['name', 'plan_type', 'billing_cycle'];
     for (const field of required) {
       if (!data[field] || String(data[field]).trim() === '') {
@@ -64,6 +87,7 @@ class SubscriptionPlanValidator {
   }
 
   static validateUpdate(data = {}) {
+    this.validateContents(data);
     if (Object.keys(data).length === 0) {
       throw ApiError.badRequest('At least one field is required for update', 'VALIDATION_ERROR');
     }

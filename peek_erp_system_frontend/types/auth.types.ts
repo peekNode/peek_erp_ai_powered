@@ -23,6 +23,8 @@ export interface User {
 export interface AuthUser extends User {
   roles: string[];
   permissions: string[];
+  /** Modules the plan of the business does not include, such as "installments" */
+  lockedModules?: string[];
   userRoles?: {
     uuid: string;
     is_active: boolean;

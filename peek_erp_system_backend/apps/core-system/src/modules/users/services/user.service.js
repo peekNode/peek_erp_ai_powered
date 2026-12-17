@@ -3,6 +3,7 @@ const { Op } = require('sequelize');
 const ApiError = require('../../../utils/ApiError');
 const PasswordService = require('../../auth/services/password.service');
 const ScopeService = require('../../rbac/services/scope.service');
+const SubscriptionAccess = require('../../subscription/services/subscriptionAccess.service');
 
 class UserService {
   /**
@@ -41,6 +42,8 @@ class UserService {
       const field = existing.email === email ? 'email' : 'username';
       throw ApiError.conflict(`A user with this ${field} already exists`, 'DUPLICATE_USER');
     }
+
+    await SubscriptionAccess.assertRoomForUser(business_uuid);
 
     // Create user
     const newUser = await User.create(
@@ -225,6 +228,10 @@ class UserService {
     if (username && username !== user.username) {
       const conflict = await User.findOne({ where: { username, is_deleted: false } });
       if (conflict) throw ApiError.conflict('Username already in use', 'DUPLICATE_USERNAME');
+    }
+
+    if (status === 'active' && user.status !== 'active') {
+      await SubscriptionAccess.assertRoomForUser(user.business_uuid);
     }
 
     await user.update(

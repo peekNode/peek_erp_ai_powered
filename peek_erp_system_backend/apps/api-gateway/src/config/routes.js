@@ -1024,6 +1024,16 @@ module.exports = [
       pathRewrite: { '^/api/v1': '/cs/api/v1' },
     },
   },
+  // Prices on the public website; before /:uuid
+  {
+    path: '/api/v1/subscription-plans/public',
+    method: 'get',
+    public: true,
+    proxy: {
+      target: CORE_SYSTEM_URL,
+      pathRewrite: { '^/api/v1': '/cs/api/v1' },
+    },
+  },
   {
     path: '/api/v1/subscription-plans/:uuid',
     method: 'get',
@@ -1069,6 +1079,22 @@ module.exports = [
   {
     path: '/api/v1/subscriptions/:uuid',
     method: 'get',
+    proxy: {
+      target: CORE_SYSTEM_URL,
+      pathRewrite: { '^/api/v1': '/cs/api/v1' },
+    },
+  },
+  {
+    path: '/api/v1/subscriptions/:uuid/upgrade',
+    method: 'patch',
+    proxy: {
+      target: CORE_SYSTEM_URL,
+      pathRewrite: { '^/api/v1': '/cs/api/v1' },
+    },
+  },
+  {
+    path: '/api/v1/subscriptions/:uuid/renew',
+    method: 'post',
     proxy: {
       target: CORE_SYSTEM_URL,
       pathRewrite: { '^/api/v1': '/cs/api/v1' },
