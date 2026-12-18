@@ -5,6 +5,15 @@ const { sequelize } = require('../../../models');
 const ApiError = require('../../../utils/ApiError');
 const logger = require('../../../globals/logger');
 
+const CHOICE_FIELDS = ['uuid', 'bank_code', 'branch_id', 'bank_name', 'branch_name', 'account_type', 'account_holder_name', 'is_cheque_enabled', 'is_card_enabled', 'is_active'];
+
+function toChoice(bank) {
+  const b = bank.get ? bank.get({ plain: true }) : bank;
+  const out = Object.fromEntries(CHOICE_FIELDS.map((k) => [k, b[k]]));
+  out.account_number = b.account_number ? `••••${String(b.account_number).slice(-4)}` : null;
+  return out;
+}
+
 class BankService {
   /**
    * Operations for the actual Bank entities. Remember, balancing is explicitly NOT here.
@@ -68,7 +77,11 @@ class BankService {
     return true;
   }
 
-  async listBanks(businessId, query) {
+  /**
+   * @param {boolean} withDetails false for people who may only choose an account (till, purchases):
+   *   they get no balance and only the last digits of the account number
+   */
+  async listBanks(businessId, query, withDetails = true) {
     const { page, limit, account_type, is_active } = query;
     const offset = (page ? page - 1 : 0) * (limit || 10);
 
@@ -80,7 +93,7 @@ class BankService {
     });
 
     return {
-      banks: rows,
+      banks: withDetails ? rows : rows.map(toChoice),
       meta: {
         total: count,
         page: parseInt(page || 1),

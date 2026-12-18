@@ -3,6 +3,19 @@ const ApiResponse = require('../../../utils/ApiResponse');
 const financeValidator = require('../validators/finance.validator');
 const ApiError = require('../../../utils/ApiError');
 
+/** Balances and full numbers only for people who may read accounts, not only pick one */
+function canReadAccounts(req) {
+  let granted = [];
+  try {
+    granted = JSON.parse(req.headers['x-user-permissions'] || '[]');
+  } catch (_e) {
+    granted = [];
+  }
+  if (!Array.isArray(granted)) return false;
+  const set = new Set(granted.map((c) => String(c).toUpperCase()));
+  return set.has('BACKEND:FINANCE:ACCOUNT:READ') || set.has('FINANCE:ACCOUNT:READ');
+}
+
 class BankController {
   async create(req, res, next) {
     try {
@@ -39,7 +52,7 @@ class BankController {
         );
       }
 
-      const result = await bankService.listBanks(business_id, value);
+      const result = await bankService.listBanks(business_id, value, canReadAccounts(req));
       return ApiResponse.success(res, 'Bank accounts retrieved successfully', result);
     } catch (err) {
       next(err);
@@ -63,3 +76,4 @@ class BankController {
 }
 
 module.exports = new BankController();
+module.exports.canReadAccounts = canReadAccounts;

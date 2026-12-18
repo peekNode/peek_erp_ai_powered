@@ -1,4 +1,6 @@
+const { Op } = require('sequelize');
 const { Bank } = require('../../../models');
+const { currentBranchScope } = require('../../../utils/requestContext');
 
 class BankRepository {
   async create(payload, transaction) {
@@ -40,6 +42,9 @@ class BankRepository {
 
   async findAllPaginated(businessId, { limit, offset, account_type, is_active }) {
     const where = { business_id: businessId };
+    // Branch staff see the accounts of their branches and those of the whole business
+    const scope = currentBranchScope();
+    if (scope) where[Op.or] = [{ branch_id: { [Op.in]: scope } }, { branch_id: null }];
 
     if (account_type) where.account_type = account_type;
     if (is_active !== undefined) where.is_active = is_active;
