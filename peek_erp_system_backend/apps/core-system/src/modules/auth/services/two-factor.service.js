@@ -1,3 +1,4 @@
+const crypto = require('crypto');
 const speakeasy = require('speakeasy');
 const QRCode = require('qrcode');
 const ApiError = require('../../../utils/ApiError');
@@ -6,7 +7,19 @@ const TokenService = require('./token.service');
 const AuditService = require('./audit.service');
 const SubscriptionAccess = require('../../subscription/services/subscriptionAccess.service');
 
+const { seal, open, canEncrypt, fingerprint } = require('../../../utils/secretBox');
+
 const APP_NAME = 'PeekERP';
+const PURPOSE = '2fa';
+
+/** The stored secret is encrypted; older rows may still hold it readable */
+const secretOf = (security) => open(security.two_factor_secret, PURPOSE, security.user_uuid);
+
+/** A recovery code matches its stored fingerprint (or, for older rows, the code itself) */
+const recoveryIndex = (stored, code) => {
+  const print = fingerprint(code);
+  return stored.findIndex((s) => s === print || s === code);
+};
 
 class TwoFactorService {
   /**
@@ -21,6 +34,10 @@ class TwoFactorService {
       throw ApiError.conflict('2FA is already enabled', 'TWO_FACTOR_ALREADY_ENABLED');
     }
 
+    if (!canEncrypt()) {
+      throw ApiError.internal('Two-factor login is not available: ENCRYPTION_KEY is missing on the server');
+    }
+
     const user = await User.findByPk(userUuid);
 
     const secret = speakeasy.generateSecret({
@@ -29,7 +46,7 @@ class TwoFactorService {
     });
 
     // Store the secret temporarily (not active until verified)
-    await security.update({ two_factor_secret: secret.base32 });
+    await security.update({ two_factor_secret: seal(secret.base32, PURPOSE, userUuid) });
 
     const qrCode = await QRCode.toDataURL(secret.otpauth_url);
 
@@ -64,7 +81,7 @@ class TwoFactorService {
     }
 
     const isValid = speakeasy.totp.verify({
-      secret: security.two_factor_secret,
+      secret: secretOf(security),
       encoding: 'base32',
       token: code,
       window: 1, // allow 30s drift
@@ -77,7 +94,7 @@ class TwoFactorService {
 
     await security.update({
       two_factor_enabled: true,
-      two_factor_recovery_codes: recoveryCodes,
+      two_factor_recovery_codes: recoveryCodes.map(fingerprint),
     });
 
     await AuditService.log('TWO_FACTOR_ACTIVATED', { user: userUuid });
@@ -101,7 +118,7 @@ class TwoFactorService {
 
     // Try TOTP first
     const isValidTotp = speakeasy.totp.verify({
-      secret: security.two_factor_secret,
+      secret: secretOf(security),
       encoding: 'base32',
       token: code,
       window: 1,
@@ -113,8 +130,8 @@ class TwoFactorService {
     }
 
     // Try recovery codes
-    const recoveryCodes = security.two_factor_recovery_codes || [];
-    const codeIndex = recoveryCodes.indexOf(code);
+    const recoveryCodes = [...(security.two_factor_recovery_codes || [])];
+    const codeIndex = recoveryIndex(recoveryCodes, code);
     if (codeIndex !== -1) {
       // Burn the recovery code
       recoveryCodes.splice(codeIndex, 1);
@@ -181,13 +198,12 @@ class TwoFactorService {
     };
   }
 
+  /** Codes like 7KQ2-M9XD from a secure random source, without letters that look alike */
   static _generateRecoveryCodes(count = 8) {
-    const codes = [];
-    for (let i = 0; i < count; i++) {
-      const code = `${Math.random().toString(36).slice(2, 6).toUpperCase()}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
-      codes.push(code);
-    }
-    return codes;
+    const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    const part = () =>
+      Array.from(crypto.randomBytes(4), (b) => ALPHABET[b % ALPHABET.length]).join('');
+    return Array.from({ length: count }, () => `${part()}-${part()}`);
   }
 }
 

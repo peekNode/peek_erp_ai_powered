@@ -20,7 +20,8 @@ async function connectRabbitMQ() {
     connection = await amqp.connect(AMQP_URL);
     channel = await connection.createChannel();
 
-    logger.info(`✅ Connected to RabbitMQ at ${AMQP_URL}`);
+    // Never log the password that is part of the address
+    logger.info(`✅ Connected to RabbitMQ at ${AMQP_URL.replace(/\/\/[^@/]*@/, '//***@')}`);
 
     // Setup direct exchanges
     await channel.assertExchange(DLX_EXCHANGE, 'direct', { durable: true });

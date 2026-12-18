@@ -98,6 +98,7 @@ services:
       <<: *backend-env
       PORT: 3001
       DB_NAME: peek_erp_core_system
+      ENCRYPTION_KEY: ${ENCRYPTION_KEY:-} # encrypts two-factor secrets, never change it
       # Email. Without settings in .env, everything goes to the test mailbox below
       SMTP_HOST: ${SMTP_HOST:-mailpit}
       SMTP_PORT: ${SMTP_PORT:-1025}

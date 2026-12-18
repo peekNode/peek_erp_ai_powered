@@ -110,7 +110,6 @@ SELECT branch_id, SUM(available_quantity) FROM current_stocks WHERE product_uuid
 ## Known problems
 
 1. **Misleading column:** `purchase_items.stock_uuid` contains a product, not a batch.
-2. **`two_factor_secret` is stored readable** in `user_security`. It should be encrypted like the AI keys.
 
 ## Keeping this up to date
 

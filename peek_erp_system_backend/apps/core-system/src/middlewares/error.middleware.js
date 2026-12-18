@@ -92,7 +92,6 @@ function errorMiddleware(err, req, res, next) {
   };
   // ─── Log ────────────────────────────────────────────────────────────
   const logFn = typeof logger[logLevel] === 'function' ? logger[logLevel] : logger.error;
-  console.log('LOGGER DEBUG:', logger);
   logFn('[ERROR]', logContext);
 
   // ─── Optional: send to external error tracking (Sentry, etc.) ───────

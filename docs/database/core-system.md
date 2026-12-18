@@ -169,7 +169,7 @@ Login secrets and lockout of one user. Never shown in the app.
 | `pin_hash` | varchar(255) |  |  | PIN, hashed |
 | `password_changed_at` | timestamptz |  |  | Last change |
 | `two_factor_enabled` | boolean | yes |  | Second login step is on |
-| `two_factor_secret` | text |  |  | Secret for the authenticator app |
+| `two_factor_secret` | text |  |  | Secret for the authenticator app, encrypted with `ENCRYPTION_KEY` |
 | `two_factor_recovery_codes` | json |  |  | Emergency codes |
 | `last_failed_login_attempt` | timestamptz |  |  | Last wrong password |
 | `failed_login_count` | integer | yes |  | Wrong passwords in a row |
