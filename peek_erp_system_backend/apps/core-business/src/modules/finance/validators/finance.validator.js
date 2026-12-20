@@ -74,6 +74,8 @@ const queryCreditSchema = Joi.object({
   status: Joi.string().valid('active', 'partially_paid', 'settled').optional(),
   credit_type: Joi.string().valid('payable', 'receivable').optional(),
   connected_party_type: Joi.string().valid('supplier', 'customer', 'other').optional(),
+  connected_party_uuid: Joi.string().uuid().optional(),
+  search: Joi.string().trim().max(100).optional().allow(''),
 });
 
 const creditPaymentSchema = Joi.object({
@@ -86,6 +88,34 @@ const creditPaymentSchema = Joi.object({
     then: Joi.required(),
     otherwise: Joi.forbidden(),
   }),
+});
+
+const partyParamsSchema = Joi.object({
+  partyType: Joi.string().valid('supplier', 'customer', 'other').required(),
+  partyUuid: Joi.string().uuid().required(),
+});
+
+/** One payment from or to a party, spread over its open credits */
+const partyPaymentSchema = Joi.object({
+  amount: Joi.number().positive().precision(2).required(),
+  credit_type: Joi.string().valid('payable', 'receivable').optional(),
+  remarks: Joi.string().max(255).optional().allow(null, ''),
+  ledger_type: Joi.string().valid('bank', 'cash').required(),
+  bank_uuid: Joi.string().uuid().when('ledger_type', {
+    is: 'bank',
+    then: Joi.required(),
+    otherwise: Joi.forbidden(),
+  }),
+  // empty = oldest credits first
+  allocations: Joi.array()
+    .items(
+      Joi.object({
+        credit_uuid: Joi.string().uuid().required(),
+        amount: Joi.number().min(0).precision(2).required(),
+      }),
+    )
+    .max(500)
+    .optional(),
 });
 
 const createChequeSchema = Joi.object({
@@ -121,6 +151,8 @@ module.exports = {
   createCreditSchema,
   queryCreditSchema,
   creditPaymentSchema,
+  partyParamsSchema,
+  partyPaymentSchema,
   createChequeSchema,
   queryChequeSchema,
   updateChequeStatusSchema,

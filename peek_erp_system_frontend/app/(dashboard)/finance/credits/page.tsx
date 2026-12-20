@@ -11,6 +11,7 @@ import {
   ReceiptText,
   CalendarDays,
   X,
+  Search,
 } from 'lucide-react';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { PageContainer } from '@/components/layout/PageContainer';
@@ -19,6 +20,8 @@ import { Pagination } from '@/components/ui/Pagination';
 import { cn } from '@/utils/cn';
 import { useCredits, useBanks, useCreateCredit, usePayCredit } from '@/hooks/useFinance';
 import { Credit, CreateCreditPayload, PayCreditPayload } from '@/types/finance.types';
+import { useDebouncedValue } from '@/hooks/useDebouncedValue';
+import { PartyCredits } from './PartyCredits';
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -125,12 +128,16 @@ export default function CreditsPage() {
   const [typeFilter, setTypeFilter] = useState('');
   const [createOpen, setCreateOpen] = useState(false);
   const [payTarget, setPayTarget] = useState<Credit | null>(null);
+  const [partyOpen, setPartyOpen] = useState<{ type: string; uuid: string; name?: string | null } | null>(null);
+  const [search, setSearch] = useState('');
+  const debouncedSearch = useDebouncedValue(search, 300);
 
   const params = {
     page,
     limit: PAGE_SIZE,
     ...(statusFilter && { status: statusFilter }),
     ...(typeFilter && { credit_type: typeFilter }),
+    ...(debouncedSearch.trim() && { search: debouncedSearch.trim() }),
   };
 
   const { data, isLoading, isError, refetch } = useCredits(params);
@@ -215,8 +222,13 @@ export default function CreditsPage() {
           <option value="payable">Payable</option>
           <option value="receivable">Receivable</option>
         </select>
-        {(statusFilter || typeFilter) && (
-          <Button variant="outline" size="sm" onClick={() => { setStatusFilter(''); setTypeFilter(''); setPage(1); }} className="gap-1.5 rounded-xl">
+        <div className="relative w-full sm:w-64">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground" />
+          <input className={cn(inputCls, 'pl-9')} placeholder="Customer or supplier name, phone…"
+            value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} />
+        </div>
+        {(statusFilter || typeFilter || search) && (
+          <Button variant="outline" size="sm" onClick={() => { setStatusFilter(''); setTypeFilter(''); setSearch(''); setPage(1); }} className="gap-1.5 rounded-xl">
             <X className="w-3 h-3" /> Clear
           </Button>
         )}
@@ -249,7 +261,15 @@ export default function CreditsPage() {
                       <td className="px-4 py-3 font-mono text-xs font-bold">{c.credit_code}</td>
                       <td className="px-4 py-3 capitalize text-xs font-medium">{c.credit_type}</td>
                       <td className="px-4 py-3 text-xs">
-                        <div className="font-medium">{c.party_name || '—'}</div>
+                        {c.connected_party_type !== 'other' ? (
+                          <button type="button" title="All credits and payments of this party"
+                            onClick={() => setPartyOpen({ type: c.connected_party_type, uuid: c.connected_party_uuid, name: c.party_name })}
+                            className="font-bold text-primary hover:underline text-left">
+                            {c.party_name || 'Unknown'}
+                          </button>
+                        ) : (
+                          <div className="font-medium">{c.party_name || '—'}</div>
+                        )}
                         <div className="text-[10px] text-muted-foreground">
                           <span className="capitalize">{c.connected_party_type}</span>
                           {c.party_phone ? ` · ${c.party_phone}` : ''}
@@ -358,6 +378,7 @@ export default function CreditsPage() {
           </>
         )}
       </Modal>
+      {partyOpen && <PartyCredits party={partyOpen} onClose={() => setPartyOpen(null)} />}
     </PageContainer>
   );
 }

@@ -10,7 +10,7 @@ class CreditProcessor {
   async processPayment(creditUuid, businessId, payload, transaction) {
     if (!transaction) throw ApiError.internal('CreditProcessor requires a transaction.');
 
-    const { amount, payment_code, remarks, created_by } = payload;
+    const { amount, payment_code, remarks, created_by, payment_method } = payload;
     const paymentAmount = parseFloat(amount);
 
     if (isNaN(paymentAmount) || paymentAmount <= 0) {
@@ -54,6 +54,8 @@ class CreditProcessor {
       credit_uuid: credit.uuid,
       amount: paymentAmount,
       received_by: created_by,
+      payment_method: payment_method || null,
+      remarks: remarks || null,
     };
 
     const payment = await creditPaymentRepository.create(newPaymentPayload, transaction);

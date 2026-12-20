@@ -59,6 +59,9 @@ export interface CreditPaymentRecord {
   paid_by?: string | null;
   received_by: string;
   paid_at: string;
+  /** cash | bank, and the note entered with the payment (empty on older payments) */
+  payment_method?: 'cash' | 'bank' | null;
+  remarks?: string | null;
 }
 
 // Credit (from GET /finance/credits)
@@ -164,6 +167,51 @@ export interface CreateCreditPayload {
   start_date: string;
   due_date: string;
   branch_id?: string;
+}
+
+/** One credit in a party's statement, with what is paid and left */
+export interface PartyCredit extends Credit {
+  /** the bill (SAL-…) or purchase (PO-…) the credit came from */
+  bill_no?: string | null;
+  paid: number;
+  remaining: number;
+  overdue: boolean;
+  payments: CreditPaymentRecord[];
+}
+
+export interface PartyTotals {
+  count: number;
+  open_count: number;
+  total: number;
+  paid: number;
+  outstanding: number;
+  overdue: number;
+}
+
+/** GET /finance/credits/party/:type/:uuid */
+export interface PartyStatement {
+  party: { type: 'supplier' | 'customer' | 'other'; uuid: string; name: string | null; phone: string | null };
+  receivable: PartyTotals;
+  payable: PartyTotals;
+  credits: PartyCredit[];
+  payments: (CreditPaymentRecord & { credit_code: string; credit_type: 'payable' | 'receivable' })[];
+}
+
+/** One payment for a party, spread over its open credits (oldest first unless allocations) */
+export interface PartyPaymentPayload {
+  amount: number;
+  credit_type?: 'payable' | 'receivable';
+  ledger_type: 'bank' | 'cash';
+  bank_uuid?: string;
+  remarks?: string;
+  allocations?: { credit_uuid: string; amount: number }[];
+}
+
+export interface PartyPaymentResult {
+  credit_type: 'payable' | 'receivable';
+  amount: number;
+  outstanding_after: number;
+  allocations: { credit_uuid: string; credit_code: string; amount: number; remaining: number; status: string }[];
 }
 
 export interface PayCreditPayload {

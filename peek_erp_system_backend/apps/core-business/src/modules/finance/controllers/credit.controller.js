@@ -71,6 +71,47 @@ class CreditController {
       next(err);
     }
   }
+
+  /** GET /party/:partyType/:partyUuid: a customer's or supplier's credits and payments */
+  async party(req, res, next) {
+    try {
+      const { business_id } = req.user;
+      const { error, value } = financeValidator.partyParamsSchema.validate(req.params);
+      if (error) throw ApiError.badRequest(error.details[0].message);
+      const result = await creditService.getParty(business_id, value.partyType, value.partyUuid);
+      return ApiResponse.success(res, 'Party credits retrieved', result);
+    } catch (err) {
+      next(err);
+    }
+  }
+
+  /** POST /party/:partyType/:partyUuid/payments: one payment spread over the open credits */
+  async payParty(req, res, next) {
+    try {
+      const { user_uuid, business_id } = req.user;
+      const params = financeValidator.partyParamsSchema.validate(req.params);
+      if (params.error) throw ApiError.badRequest(params.error.details[0].message);
+      const { error, value } = financeValidator.partyPaymentSchema.validate(req.body, {
+        abortEarly: false,
+      });
+      if (error) {
+        throw ApiError.badRequest(
+          'Validation failed',
+          error.details.map((x) => ({ field: x.path.join('.'), message: x.message })),
+        );
+      }
+      const result = await creditService.payParty(
+        business_id,
+        user_uuid,
+        params.value.partyType,
+        params.value.partyUuid,
+        value,
+      );
+      return ApiResponse.success(res, 'Payment recorded', result);
+    } catch (err) {
+      next(err);
+    }
+  }
 }
 
 module.exports = new CreditController();

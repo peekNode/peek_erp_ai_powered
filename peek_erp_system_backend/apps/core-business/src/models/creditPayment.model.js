@@ -36,6 +36,15 @@ CreditPayment.init(
       type: DataTypes.DATE,
       defaultValue: DataTypes.NOW,
     },
+    // cash | bank, and a note, as entered with the payment (empty on older payments)
+    payment_method: {
+      type: DataTypes.STRING(10),
+      allowNull: true,
+    },
+    remarks: {
+      type: DataTypes.STRING(255),
+      allowNull: true,
+    },
     deleted_by: {
       type: DataTypes.UUID,
       allowNull: true,

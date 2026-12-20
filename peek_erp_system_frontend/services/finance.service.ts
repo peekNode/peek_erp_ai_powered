@@ -16,6 +16,9 @@ import {
   CreateBankPayload,
   CreateCreditPayload,
   PayCreditPayload,
+  PartyStatement,
+  PartyPaymentPayload,
+  PartyPaymentResult,
   CreateChequePayload,
   CreateCashTxPayload,
   CreateBankTxPayload,
@@ -126,6 +129,23 @@ export const financeService = {
 
   async payCredit(uuid: string, payload: PayCreditPayload): Promise<void> {
     await apiClient.post(API_ROUTES.BUSINESS.FINANCE_CREDIT_PAYMENT(uuid), payload);
+  },
+
+  /** A customer's or supplier's credits, payments and totals */
+  async getPartyCredits(type: string, uuid: string): Promise<PartyStatement> {
+    const res = await apiClient.get<ApiResponse<PartyStatement>>(
+      `${API_ROUTES.BUSINESS.FINANCE_CREDITS}/party/${type}/${uuid}`,
+    );
+    return res.data.data;
+  },
+
+  /** One payment from or to a party, spread over its open credits */
+  async payParty(type: string, uuid: string, payload: PartyPaymentPayload): Promise<PartyPaymentResult> {
+    const res = await apiClient.post<ApiResponse<PartyPaymentResult>>(
+      `${API_ROUTES.BUSINESS.FINANCE_CREDITS}/party/${type}/${uuid}/payments`,
+      payload,
+    );
+    return res.data.data;
   },
 
   // ── Cheques ────────────────────────────────────────────────────────────────

@@ -9,6 +9,7 @@ import {
   CreateChequePayload,
   CreateCreditPayload,
   PayCreditPayload,
+  PartyPaymentPayload,
 } from '@/types/finance.types';
 import { toast } from 'sonner';
 
@@ -21,6 +22,7 @@ export const FINANCE_KEYS = {
   cashTx: (params?: Record<string, unknown>) => ['finance', 'cash-tx', params] as const,
   credits: (params?: Record<string, unknown>) => ['finance', 'credits', params] as const,
   cheques: (params?: Record<string, unknown>) => ['finance', 'cheques', params] as const,
+  party: (type: string, uuid: string) => ['finance', 'credits', 'party', type, uuid] as const,
 };
 
 // ─── Query hooks ─────────────────────────────────────────────────────────────
@@ -173,6 +175,36 @@ export function usePayCredit() {
       qc.invalidateQueries({ queryKey: ['finance', 'banks'] });
       qc.invalidateQueries({ queryKey: FINANCE_KEYS.overview });
       toast.success('Credit payment recorded');
+    },
+    onError: (e: unknown) => {
+      const err = e as { response?: { data?: { message?: string } } };
+      toast.error(err.response?.data?.message ?? 'Failed to record payment');
+    },
+  });
+}
+
+/** A customer's or supplier's credits and payments */
+export function usePartyCredits(type?: string, uuid?: string) {
+  return useQuery({
+    queryKey: FINANCE_KEYS.party(type ?? '', uuid ?? ''),
+    queryFn: () => financeService.getPartyCredits(type!, uuid!),
+    enabled: !!type && !!uuid,
+  });
+}
+
+/** One payment for a party, spread over its open credits */
+export function usePayParty(type: string, uuid: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: PartyPaymentPayload) => financeService.payParty(type, uuid, payload),
+    onSuccess: (r) => {
+      qc.invalidateQueries({ queryKey: ['finance', 'credits'] });
+      qc.invalidateQueries({ queryKey: ['finance', 'bank-tx'] });
+      qc.invalidateQueries({ queryKey: ['finance', 'cash-tx'] });
+      qc.invalidateQueries({ queryKey: ['finance', 'banks'] });
+      qc.invalidateQueries({ queryKey: FINANCE_KEYS.overview });
+      const n = r.allocations.length;
+      toast.success(`Payment of ${r.amount.toFixed(2)} recorded on ${n} credit${n === 1 ? '' : 's'}`);
     },
     onError: (e: unknown) => {
       const err = e as { response?: { data?: { message?: string } } };
