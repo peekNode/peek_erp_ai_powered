@@ -50,7 +50,15 @@ app.use(
 // ── Static uploads (customer display images) ─────────────────────────────────
 app.use(
   '/cs/static/customer-display',
-  express.static(path.join(process.cwd(), 'uploads', 'customer-display')),
+  express.static(path.join(process.cwd(), 'uploads', 'customer-display'), {
+    dotfiles: 'deny',
+    index: false,
+    // Pictures only; even a file that slipped through could not run scripts
+    setHeaders: (res) => {
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+      res.setHeader('Content-Security-Policy', "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; sandbox");
+    },
+  }),
 );
 
 // Bank-transfer receipts are private: see GET /bank-transfer/admin/submissions/:uuid/receipt

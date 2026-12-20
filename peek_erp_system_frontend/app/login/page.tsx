@@ -273,7 +273,8 @@ export default function LoginPage() {
               </button>
             </form>
 
-            {/* Footer */}
+            {/* Footer: no sign-up on a single client's server */}
+            {process.env.NEXT_PUBLIC_PUBLIC_SITE !== 'false' && (
             <p className="mt-6 text-center text-xs text-[#999]">
               No account?{" "}
               {/* Plain link: the middleware decides what the main address shows */}
@@ -285,6 +286,7 @@ export default function LoginPage() {
                 Request the application
               </a>
             </p>
+            )}
           </div>
         </div>
       </div>

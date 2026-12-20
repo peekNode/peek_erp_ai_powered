@@ -7,6 +7,17 @@ function ensureDir(dir) {
   fs.mkdirSync(dir, { recursive: true });
 }
 
+
+/** The picture type from the file's first bytes, or null if it is not one we accept */
+function imageExtension(buf) {
+  if (!buf || buf.length < 12) return null;
+  if (buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) return 'jpg';
+  if (buf.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) return 'png';
+  if (buf.subarray(0, 6).toString('latin1') === 'GIF87a' || buf.subarray(0, 6).toString('latin1') === 'GIF89a') return 'gif';
+  if (buf.subarray(0, 4).toString('latin1') === 'RIFF' && buf.subarray(8, 12).toString('latin1') === 'WEBP') return 'webp';
+  return null;
+}
+
 class CustomerDisplayService {
   async getOrCreateBranchConfig(branchUuid, userUuid) {
     let cfg = await BranchCustomerDisplay.findOne({ where: { branch_uuid: branchUuid } });
@@ -54,8 +65,14 @@ class CustomerDisplayService {
    * We store files under: uploads/customer-display/<branch_uuid>/<kind>/<filename>
    */
   saveUpload({ branchUuid, kind, originalName, buffer }) {
-    const safeName = originalName.replace(/[^a-zA-Z0-9._-]/g, '_');
-    const fileName = `${Date.now()}_${safeName}`;
+    // Only real pictures: the type comes from the file's content, not its name, so nothing that
+    // a browser would run (HTML, SVG, scripts) can be put on the shop's own address
+    const ext = imageExtension(buffer);
+    if (!ext) {
+      throw ApiError.badRequest('Only JPEG, PNG, GIF or WebP pictures can be uploaded', 'INVALID_FILE_TYPE');
+    }
+    const base = String(originalName || 'image').replace(/\.[^.]*$/, '').replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 60);
+    const fileName = `${Date.now()}_${base || 'image'}.${ext}`;
     const relDir = path.join('customer-display', branchUuid, kind);
     const absDir = path.join(process.cwd(), 'uploads', relDir);
     ensureDir(absDir);

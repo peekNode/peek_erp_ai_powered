@@ -129,7 +129,12 @@ async function buildPdf(title, columns, rows, summary, filters) {
   });
   try {
     const page = await browser.newPage();
-    await page.setContent(html, { waitUntil: 'networkidle0' });
+    // The page is self-contained: no scripts and no network, so text from the data can never
+    // fetch anything (for example from the server's internal network)
+    await page.setJavaScriptEnabled(false);
+    await page.setRequestInterception(true);
+    page.on('request', (req) => (req.url().startsWith('data:') ? req.continue() : req.abort()));
+    await page.setContent(html, { waitUntil: 'load' });
     return await page.pdf({
       format: 'A4',
       printBackground: true,
