@@ -6,7 +6,9 @@ export COMPOSE_FILE=docker-compose.prod.yml
 test -s .env || { echo "No .env, see README: Server"; exit 1; }
 
 git pull --ff-only origin release
-docker compose build
+# One at a time: the backend services share one image, and newer Docker refuses parallel
+# builds of the same image ("already exists")
+COMPOSE_PARALLEL_LIMIT=1 docker compose build
 # Keep a backup of the data from before the update
 if [ -n "$(docker compose ps -q postgres)" ]; then sh docker/backup.sh; fi
 docker compose up -d --remove-orphans
