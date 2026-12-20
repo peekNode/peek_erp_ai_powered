@@ -25,11 +25,11 @@ import {
   useCompleteDraft, useCancelSale, useCreateCustomer, useSales, useSaleDetail,
   useCreateReturn, useCheckoutQueue, useCheckoutSale,
 } from '@/hooks/useSales';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { SALE_KEYS } from '@/hooks/useSales';
 import { useSocket } from '@/providers/SocketProvider';
 import { useAuthStore } from '@/store/authStore';
-import { pairCustomerDisplay } from '@/services/customerDisplay.service';
+import { pairCustomerDisplay, getCustomerDisplayStatus } from '@/services/customerDisplay.service';
 import {
   AnyCartItem,
   CartItem,
@@ -2020,6 +2020,14 @@ export default function SalesPage() {
   const { socket, isConnected: isNotifConnected } = useSocket();
 
   const [customerDisplayPaused, setCustomerDisplayPaused] = useState(false);
+  // Off unless the branch switched it on (Settings > Customer Display)
+  const { data: customerDisplayStatus } = useQuery({
+    queryKey: ['customer-display-status', activeBranch?.uuid],
+    queryFn: () => getCustomerDisplayStatus(activeBranch!.uuid),
+    enabled: !!activeBranch?.uuid,
+    staleTime: 60_000,
+  });
+  const customerDisplayOn = customerDisplayStatus?.enabled === true;
   const customerDisplayWindowRef = useRef<Window | null>(null);
   const customerDisplayAutoOpenedRef = useRef(false);
 
@@ -2235,14 +2243,14 @@ export default function SalesPage() {
   // Auto-open customer display when POS loads (can still be closed manually)
   useEffect(() => {
     if (customerDisplayAutoOpenedRef.current) return;
-    if (!activeBranch?.uuid) return;
+    if (!activeBranch?.uuid || !customerDisplayOn) return;
     customerDisplayAutoOpenedRef.current = true;
     openCustomerDisplay();
-  }, [activeBranch?.uuid, openCustomerDisplay]);
+  }, [activeBranch?.uuid, customerDisplayOn, openCustomerDisplay]);
 
   // POS → customer display sync (never blocks billing)
   useEffect(() => {
-    if (!socket) return;
+    if (!socket || !customerDisplayOn) return;
     if (customerDisplayPaused) return;
 
     const t = window.setTimeout(() => {
@@ -2268,7 +2276,7 @@ export default function SalesPage() {
     }, 150);
 
     return () => window.clearTimeout(t);
-  }, [socket, cart, gross, totalDiscount, pointsDiscount, total, customerDisplayPaused]);
+  }, [socket, cart, gross, totalDiscount, pointsDiscount, total, customerDisplayPaused, customerDisplayOn]);
 
   // If paused, optionally clear the customer view once.
   useEffect(() => {
@@ -2496,6 +2504,7 @@ export default function SalesPage() {
           ))}
           </div>
 
+          {customerDisplayOn && (
           <div className="flex items-center gap-1.5 rounded-xl border border-border/50 p-1">
             <button
               type="button"
@@ -2527,6 +2536,7 @@ export default function SalesPage() {
               {isNotifConnected ? 'Socket ok' : 'Socket offline'}
             </span>
           </div>
+          )}
         </div>
       </div>
 

@@ -30,6 +30,12 @@ class CustomerDisplayService {
     return cfg;
   }
 
+  /** Whether the branch uses a customer display (off until the owner switches it on) */
+  async isEnabled(branchUuid) {
+    const cfg = await BranchCustomerDisplay.findOne({ where: { branch_uuid: branchUuid }, attributes: ['enabled'] });
+    return !!cfg?.enabled;
+  }
+
   async getBranchConfig(branchUuid) {
     const cfg = await BranchCustomerDisplay.findOne({ where: { branch_uuid: branchUuid } });
     const promos = await BranchCustomerPromotion.findAll({

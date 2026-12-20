@@ -1323,13 +1323,14 @@ export default function SettingsPage() {
                         {/* Controls */}
                         <aside className="space-y-4">
                           <div className="rounded-xl border border-border bg-card p-5">
-                            <p className="text-sm font-semibold">Status</p>
+                            <p className="text-sm font-semibold">Use a customer display</p>
                             <p className="text-xs text-muted-foreground mt-1">
-                              Enable/disable customer display for this branch.
+                              On: the billing screen opens the customer screen and shows each bill on it.
+                              Off: no customer screen and no bill preview at this branch.
                             </p>
                             <div className="mt-4 flex items-center justify-between">
                               <span className="text-sm font-medium">
-                                {cdConfig?.enabled ? "Enabled" : "Disabled"}
+                                {cdConfig?.enabled ? "On" : "Off"}
                               </span>
                               <button
                                 type="button"
@@ -1337,7 +1338,8 @@ export default function SettingsPage() {
                                   if (!cdConfig) return;
                                   try {
                                     await setCustomerDisplayEnabled(activeBranch.uuid, !cdConfig.enabled);
-                                    toast.success("Updated");
+                                    queryClient.invalidateQueries({ queryKey: ["customer-display-status"] });
+                                    toast.success(cdConfig.enabled ? "Customer display switched off" : "Customer display switched on");
                                     refreshCustomerDisplay();
                                   } catch (err: any) {
                                     toast.error(err?.message || "Update failed");
@@ -1350,13 +1352,13 @@ export default function SettingsPage() {
                                     : "bg-muted/40 text-muted-foreground border-border hover:bg-muted"
                                 )}
                               >
-                                {cdConfig?.enabled ? <Eye className="w-4 h-4" /> : <EyeOff className="w-4 h-4" />}
-                                Toggle
+                                {cdConfig?.enabled ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                                {cdConfig?.enabled ? "Turn off" : "Turn on"}
                               </button>
                             </div>
                             {!cdConfig?.branding_image_url && (
                               <div className="mt-4 text-xs text-amber-700 dark:text-amber-400 rounded-lg border border-amber-200/80 dark:border-amber-800 bg-amber-50/90 dark:bg-amber-950/30 px-3 py-2.5 leading-snug">
-                                Upload a branding image before enabling.
+                                Upload a branding image before turning it on.
                               </div>
                             )}
                           </div>

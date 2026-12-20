@@ -39,6 +39,12 @@ export async function getCustomerDisplayPublicConfig(
   return json.data as CustomerDisplayPublicConfig;
 }
 
+/** Whether the branch uses a customer display (Settings > Customer Display). */
+export async function getCustomerDisplayStatus(branchUuid: string): Promise<{ enabled: boolean }> {
+  const res = await apiClient.get(`/customer-display/branch/${branchUuid}/status`);
+  return res.data.data;
+}
+
 export async function pairCustomerDisplay(branchUuid: string): Promise<{
   pairing_token: string;
   customer_display_url: string;

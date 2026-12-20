@@ -65,6 +65,17 @@ router.delete(
   controller.deletePromotion.bind(controller),
 );
 
+// Any signed-in operator of the branch: does the POS use the customer display?
+router.get(
+  '/branch/:branchUuid/status',
+  (req, _res, next) => {
+    if (!req.context?.user_uuid)
+      return next(ApiError.unauthorized('Authentication required', 'AUTH_REQUIRED'));
+    return next();
+  },
+  controller.status.bind(controller),
+);
+
 // Pair (operator authenticated)
 router.post(
   '/branch/:branchUuid/pair',

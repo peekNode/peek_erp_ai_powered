@@ -123,9 +123,26 @@ class CustomerDisplayController {
    * Pairing endpoint: returns a short-lived token usable by the public customer display.
    * Token is verified by notification socket server (JWT_SECRET) and by public config endpoints.
    */
+  /** For the POS: is the customer display switched on for this branch? */
+  async status(req, res, next) {
+    try {
+      const branchUuid = requireBranchParam(req);
+      const enabled = await customerDisplayService.isEnabled(branchUuid);
+      return res.json(ApiResponse.success({ enabled }, 'Customer display status retrieved.'));
+    } catch (err) {
+      next(err);
+    }
+  }
+
   async pair(req, res, next) {
     try {
       const branchUuid = requireBranchParam(req);
+      if (!(await customerDisplayService.isEnabled(branchUuid))) {
+        throw ApiError.badRequest(
+          'The customer display is switched off for this branch (Settings > Customer Display).',
+          'CUSTOMER_DISPLAY_OFF',
+        );
+      }
       const businessUuid = req.context?.business_uuid || null;
 
       const secret = process.env.JWT_SECRET || 'your_secret_here';
