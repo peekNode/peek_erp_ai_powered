@@ -56,6 +56,13 @@ class CurrentStockRepository {
     );
   }
 
+  async clearExpiryAction(uuid, transaction) {
+    return await CurrentStock.update(
+      { expiry_action: null, expiry_action_note: null, expiry_action_at: null, expiry_action_by: null },
+      { where: { uuid }, transaction },
+    );
+  }
+
   /**
    * Hard or soft delete a batch when quantity hits 0.
    */

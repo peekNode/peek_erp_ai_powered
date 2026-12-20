@@ -227,6 +227,29 @@ class InternalNotificationService {
     );
   }
 
+  /** One message a day per branch: what has expired and what expires soon, with a link to act. */
+  notifyExpiryDigest(businessId, branchId, { expired, soon, nearestDays }) {
+    const names = (list) => {
+      const unique = [...new Set(list)];
+      return unique.slice(0, 3).join(', ') + (unique.length > 3 ? ` and ${unique.length - 3} more` : '');
+    };
+    const parts = [];
+    if (expired.length) parts.push(`${expired.length} batch(es) expired: ${names(expired)}`);
+    if (soon.length) parts.push(`${soon.length} expire soon (first in ${nearestDays} day(s)): ${names(soon)}`);
+    this._broadcast(
+      `branch:${branchId}`,
+      expired.length ? '⛔ Expired stock needs action' : '⏰ Stock near expiry',
+      `${parts.join('. ')}. Dispose, return to the supplier or mark as handled in Inventory → Expiry.`,
+      {
+        type: 'INVENTORY',
+        priority: expired.length || (nearestDays !== null && nearestDays <= 7) ? 'CRITICAL' : 'WARNING',
+        contextType: 'INVENTORY',
+        expiredCount: expired.length,
+        soonCount: soon.length,
+      },
+    );
+  }
+
   /**
    * Called inside the sales orchestrator immediately after stock is locked.
    * Uses pre-locked batch data — zero extra DB queries.

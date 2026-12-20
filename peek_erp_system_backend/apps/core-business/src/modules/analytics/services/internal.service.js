@@ -52,6 +52,14 @@ class InternalAnalyticsService {
     return await this._executeIsolatedAppend(businessId, branchId, dateRaw, deltas);
   }
 
+  /** Stock written off (expired, damaged) lowers the day's net profit by its cost. */
+  async updateStockLossAnalytics(businessId, branchId, dateRaw, lossAmount) {
+    if (!(lossAmount > 0)) return true;
+    return await this._executeIsolatedAppend(businessId, branchId, dateRaw, {
+      net_profit_amount: -Math.abs(lossAmount),
+    });
+  }
+
   async updateInventoryAnalytics(businessId, branchId, dateRaw, inventoryPayload) {
     // Abstractly map inventory logic into core variables.
     // Currently, `dailyAnalytics` has total_items_sold which we hooked into sales already.

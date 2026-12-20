@@ -143,49 +143,66 @@ async function checkDueInstallments() {
   }
 }
 
+/**
+ * Expiring and expired stock: one summary per branch a day, listing what still needs action.
+ * A batch drops out once it is sold out, disposed, returned, replaced or marked handled.
+ */
 async function checkNearExpiryStock() {
-  // Use global default for expiry days (different businesses could have different values
-  // but we run one query; per-business filtering happens in the notification dispatch)
-  const expiryDays = settingsCache.getDefault('Inventory.expiry_alert_days', DEFAULT_EXPIRY_DAYS);
+  const defaultDays = settingsCache.getDefault('Inventory.expiry_alert_days', DEFAULT_EXPIRY_DAYS);
 
   const rows = await sequelize.query(
     `
     SELECT
+      cs.uuid,
       cs.business_id,
       cs.branch_id,
       cs.expiry_date,
       p.name AS product_name,
-      GREATEST(0, EXTRACT(DAY FROM cs.expiry_date - NOW())::int) AS days_left
+      (cs.expiry_date - CURRENT_DATE) AS days_left
     FROM current_stocks cs
     JOIN products p ON p.uuid = cs.product_uuid
     WHERE cs.expiry_date IS NOT NULL
       AND cs.available_quantity > 0
-      AND cs.expiry_date > NOW()
-      AND cs.expiry_date <= NOW() + :interval_expr
+      AND cs.expiry_action IS NULL
+      AND cs.expiry_date <= CURRENT_DATE + :max_days
+      AND (cs.expiry_alerted_on IS NULL OR cs.expiry_alerted_on < CURRENT_DATE)
     ORDER BY cs.expiry_date ASC
-    LIMIT 200
   `,
     {
-      replacements: { interval_expr: `${expiryDays} days` },
+      // each business may use its own window, filtered below
+      replacements: { max_days: Math.max(defaultDays, 365) },
       type: sequelize.QueryTypes.SELECT,
     },
   );
 
   await prefetchSettingsForRows(rows);
 
+  const groups = new Map();
   for (const row of rows) {
     if (!isAlertEnabled(row.business_id, 'expiry_alert_enabled')) continue;
-    internalNotificationService.notifyExpiryAlert(
-      row.business_id,
-      row.branch_id,
-      row.product_name,
-      row.days_left,
-      row.expiry_date,
-    );
+    if (row.days_left > getExpiryAlertDays(row.business_id)) continue;
+    const key = `${row.business_id}|${row.branch_id}`;
+    if (!groups.has(key)) groups.set(key, { business_id: row.business_id, branch_id: row.branch_id, rows: [] });
+    groups.get(key).rows.push(row);
   }
 
-  if (rows.length > 0) {
-    logger.info(`[Scheduler] Near-expiry stock: ${rows.length} notification(s) dispatched`);
+  const alerted = [];
+  for (const g of groups.values()) {
+    const expired = g.rows.filter((r) => r.days_left <= 0);
+    const soon = g.rows.filter((r) => r.days_left > 0);
+    internalNotificationService.notifyExpiryDigest(g.business_id, g.branch_id, {
+      expired: expired.map((r) => r.product_name),
+      soon: soon.map((r) => r.product_name),
+      nearestDays: soon.length ? soon[0].days_left : null,
+    });
+    alerted.push(...g.rows.map((r) => r.uuid));
+  }
+
+  if (alerted.length) {
+    await sequelize.query('UPDATE current_stocks SET expiry_alerted_on = CURRENT_DATE WHERE uuid IN (:ids)', {
+      replacements: { ids: alerted },
+    });
+    logger.info(`[Scheduler] Expiry: ${groups.size} summary notification(s) for ${alerted.length} batch(es)`);
   }
 }
 

@@ -48,9 +48,32 @@ CurrentStock.init(
       defaultValue: 0.0,
     },
     available_quantity: {
-      type: DataTypes.DECIMAL(10, 2),
+      type: DataTypes.DECIMAL(12, 3),
       defaultValue: 0.0,
       allowNull: false,
+    },
+    // What was done about this batch's expiry (disposed, returned, replaced, handled).
+    // A batch with an action no longer raises expiry alerts; changing its date clears it.
+    expiry_action: {
+      type: DataTypes.STRING(20),
+      allowNull: true,
+    },
+    expiry_action_note: {
+      type: DataTypes.STRING(255),
+      allowNull: true,
+    },
+    expiry_action_at: {
+      type: DataTypes.DATE,
+      allowNull: true,
+    },
+    expiry_action_by: {
+      type: DataTypes.UUID,
+      allowNull: true,
+    },
+    // the day the last expiry alert went out, so a batch alerts at most once a day
+    expiry_alerted_on: {
+      type: DataTypes.DATEONLY,
+      allowNull: true,
     },
   },
   {

@@ -70,7 +70,12 @@ async function fetchDayFigures(businessId, branchId, analyticsDate, transaction)
             AND bt.transaction_type = 'debit' AND COALESCE(bt.reference_type, '') NOT IN ('purchase', 'sale', 'credit_payment', 'sales_return')
             AND NOT EXISTS (SELECT 1 FROM cheques ch
                              WHERE ch.uuid = bt.reference_uuid AND ch.reason LIKE 'Purchase payment%')
-            AND (bt.created_at AT TIME ZONE 'UTC')::date = :day::date) AS operating_expenses`),
+            AND (bt.created_at AT TIME ZONE 'UTC')::date = :day::date) AS operating_expenses,
+        -- stock written off (expired or damaged) is lost at its cost, on the day it was approved
+        (SELECT COALESCE(SUM(sa.total_loss_amount), 0) FROM stock_adjustments sa
+          WHERE sa.business_id = :businessId AND ${branchFilter('sa')}
+            AND sa.status = 'approved' AND sa.adjustment_type IN ('expired_disposal', 'damage_write_off')
+            AND (sa.approved_at AT TIME ZONE 'UTC')::date = :day::date) AS stock_losses`),
     // Customer credit (receivables): given today, collected today, and still outstanding at the end of that day.
     q(`
       SELECT COALESCE(SUM(cr.amount) FILTER (WHERE (cr.created_at AT TIME ZONE 'UTC')::date = :day::date), 0) AS credit_given,
@@ -130,6 +135,7 @@ class AnalyticsCalculator {
     const orders = num(sales.orders);
     const grossProfit = totalSales - num(items.cogs);
     const operatingExpenses = num(expenses.operating_expenses);
+    const stockLosses = num(expenses.stock_losses);
 
     const rebuiltData = {
       total_sales_amount: totalSales,
@@ -142,7 +148,7 @@ class AnalyticsCalculator {
       total_customers_count: num(sales.distinct_customers),
       new_customers_count: num(newCustomers.new_customers),
       gross_profit_amount: money(grossProfit),
-      net_profit_amount: money(grossProfit - operatingExpenses),
+      net_profit_amount: money(grossProfit - operatingExpenses - stockLosses),
       total_credit_given: num(credit.credit_given),
       total_credit_collected: num(credit.credit_collected),
       outstanding_credit_amount: num(credit.outstanding),

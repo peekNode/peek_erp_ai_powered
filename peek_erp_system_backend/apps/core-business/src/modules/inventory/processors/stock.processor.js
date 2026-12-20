@@ -61,6 +61,10 @@ class StockProcessor {
       const newQty = currentQty + qty;
 
       await currentStockRepository.updateQuantity(existingBatch.uuid, newQty, transaction);
+      // new goods in a batch whose expiry was dealt with need their own alert again
+      if (existingBatch.expiry_action) {
+        await currentStockRepository.clearExpiryAction(existingBatch.uuid, transaction);
+      }
       logger.info(
         `StockProcessor: IN - Updated batch ${existingBatch.uuid} from ${currentQty} to ${newQty}`,
       );

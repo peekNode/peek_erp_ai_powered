@@ -10,7 +10,7 @@ const createStockMovementSchema = Joi.object({
     then: Joi.required(),
     otherwise: Joi.forbidden(),
   }),
-  quantity: Joi.number().positive().precision(2).required(),
+  quantity: Joi.number().positive().precision(3).required(),
   purchase_price: Joi.number().min(0).precision(2).default(0.0),
   selling_price: Joi.number().min(0).precision(2).default(0.0),
   expiry_date: Joi.date().iso().allow(null).optional(),
@@ -45,7 +45,7 @@ const queryCurrentStockSchema = Joi.object({
 const stockAdjustmentItemSchema = Joi.object({
   product_uuid: Joi.string().uuid().required(),
   stock_uuid: Joi.string().uuid().optional().allow(null),
-  quantity: Joi.number().positive().precision(2).required(),
+  quantity: Joi.number().positive().precision(3).required(),
   adjustment_type: Joi.string().valid('increase', 'decrease').required(),
   purchase_price: Joi.number().min(0).precision(2).optional().allow(null),
 });
@@ -84,7 +84,35 @@ const queryStockAdjustmentSchema = Joi.object({
   branch_id: Joi.string().uuid().optional(),
 });
 
+// ── Expiry ──────────────────────────────────────────────────────────────────
+const queryExpirySchema = Joi.object({
+  status: Joi.string().valid('open', 'expired', 'soon', 'handled').default('open'),
+  branch_id: Joi.string().uuid().optional(),
+  search: Joi.string().max(100).optional().allow(''),
+  page: Joi.number().integer().min(1).default(1),
+  limit: Joi.number().integer().min(1).max(200).default(50),
+});
+
+const expiryActionSchema = Joi.object({
+  action: Joi.string().valid('dispose', 'return', 'replace', 'handled', 'fix_date').required(),
+  stock_uuids: Joi.array().items(Joi.string().uuid()).min(1).max(500).unique().required(),
+  // 'handled' keeps the stock, so say what was done (e.g. "sold at 20% off")
+  note: Joi.when('action', {
+    is: 'handled',
+    then: Joi.string().trim().min(2).max(200).required(),
+    otherwise: Joi.string().trim().max(200).allow('', null),
+  }),
+  supplier_uuid: Joi.string().uuid().when('action', { is: Joi.valid('return', 'replace'), then: Joi.required(), otherwise: Joi.forbidden() }),
+  // a return: the supplier owes the cost (credit) or pays it now (cash)
+  settlement: Joi.string().valid('credit', 'cash').when('action', { is: 'return', then: Joi.required(), otherwise: Joi.forbidden() }),
+  due_date: Joi.date().iso().when('settlement', { is: 'credit', then: Joi.optional(), otherwise: Joi.forbidden() }),
+  // the date of the replacement goods, or the corrected date
+  new_expiry_date: Joi.date().iso().when('action', { is: Joi.valid('replace', 'fix_date'), then: Joi.required(), otherwise: Joi.forbidden() }),
+});
+
 module.exports = {
+  queryExpirySchema,
+  expiryActionSchema,
   createStockMovementSchema,
   queryStockMovementSchema,
   queryCurrentStockSchema,

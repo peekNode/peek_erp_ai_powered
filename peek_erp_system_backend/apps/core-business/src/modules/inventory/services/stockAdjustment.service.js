@@ -4,6 +4,7 @@ const { generateCode } = require('../../../utils/codeGenerator');
 const { sequelize } = require('../../../models');
 const ApiError = require('../../../utils/ApiError');
 const logger = require('../../../globals/logger');
+const internalAnalyticsService = require('../../analytics/services/internal.service');
 
 class StockAdjustmentService {
   /**
@@ -150,6 +151,9 @@ class StockAdjustmentService {
 
       // 3. Commit everything together — status + all movements atomically
       await t.commit();
+      internalAnalyticsService
+        .updateStockLossAnalytics(businessId, adjustment.branch_id, new Date(), totalLossAmount)
+        .catch((e) => logger.warn(`Adjustment ${uuid}: daily figures not updated: ${e.message}`));
 
       logger.info(
         `Adjustment ${uuid} (${adjustment.adjustment_type}) approved atomically. Loss: ${totalLossAmount.toFixed(2)}`,

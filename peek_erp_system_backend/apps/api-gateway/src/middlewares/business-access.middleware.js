@@ -31,7 +31,7 @@ const RESOURCES = [
   [/^products\/(sub-)?categories(\/|$)/, 'BACKEND:RETAIL:CATEGORY'],
   [/^products(\/|$)/, 'BACKEND:RETAIL:PRODUCT'],
   [/^inventory\/current(\/|$)/, 'BACKEND:RETAIL:CURRENT_STOCK'],
-  [/^inventory\/(movements|adjustments)(\/|$)/, 'BACKEND:RETAIL:STOCK_MOVEMENT'],
+  [/^inventory\/(movements|adjustments|expiry)(\/|$)/, 'BACKEND:RETAIL:STOCK_MOVEMENT'],
   [/^sales(\/|$)/, 'BACKEND:RETAIL:SALES'],
   [/^purchases(\/|$)/, 'BACKEND:RETAIL:PURCHASE'],
   [/^installments(\/|$)/, 'BACKEND:RETAIL:INSTALLMENT'],

@@ -75,6 +75,7 @@ export const API_ROUTES = {
     INVENTORY: '/inventory/current',
     STOCK_MOVEMENTS: '/inventory/movements',
     STOCK_ADJUSTMENTS: '/inventory/adjustments',
+    STOCK_EXPIRY: '/inventory/expiry',
     SALES: '/sales',
     SALE_BY_UUID: (uuid: string) => `/sales/${uuid}`,
     SALE_DRAFT: '/sales/draft',

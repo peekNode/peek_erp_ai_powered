@@ -13,7 +13,7 @@ import {
 } from 'lucide-react';
 import { cn } from '@/utils/cn';
 import { toast } from 'sonner';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { PageHeader } from '@/components/ui/PageHeader';
 import { PageContainer } from '@/components/layout/PageContainer';
 import { Button } from '@/components/ui/Button';
@@ -28,6 +28,7 @@ import { useAiStatus } from '@/hooks/useAi';
 import { usePermission } from '@/hooks/usePermission';
 import { useAiStore } from '@/store/ai.store';
 import { supplierService } from '@/services/supplier.service';
+import { expiryService, ExpiryAction, ExpiryBatch, ExpiryStatus } from '@/services/expiry.service';
 import apiClient from '@/services/apiClient';
 import { API_ROUTES } from '@/constants/routes';
 import {
@@ -50,7 +51,7 @@ const fmtDateTime = (d?: string | null) => {
   return new Date(d).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
 };
 
-type Tab = 'stock' | 'movements' | 'adjustments';
+type Tab = 'stock' | 'expiry' | 'movements' | 'adjustments';
 
 // ─── Shared atoms ─────────────────────────────────────────────────────────────
 
@@ -975,7 +976,7 @@ function StepStock({
               <div className="flex items-center gap-2">
                 <div className="flex-1">
                   <input
-                    type="number" min="0.01" step="0.01" className={cn(inputCls, 'h-8 text-xs')}
+                    type="number" min="0.001" step="0.001" className={cn(inputCls, 'h-8 text-xs')}
                     placeholder="Quantity"
                     value={c.quantity}
                     onChange={(e) => onUpdateQty(c.stock.uuid, e.target.value)}
@@ -1276,6 +1277,294 @@ function AdjustmentDetailModal({ adj, onClose }: { adj: StockAdjustment; onClose
   );
 }
 
+// ─── Expiry Tab ───────────────────────────────────────────────────────────────
+
+const EXPIRY_FILTERS: { key: ExpiryStatus; label: string }[] = [
+  { key: 'expired', label: 'Expired' },
+  { key: 'soon', label: 'Expiring soon' },
+  { key: 'open', label: 'All needing action' },
+  { key: 'handled', label: 'Done' },
+];
+
+const EXPIRY_ACTIONS: Record<ExpiryAction, { label: string; icon: React.ElementType; tone: string; help: string }> = {
+  dispose: { label: 'Dispose', icon: Trash2, tone: 'text-rose-600', help: 'The stock is written off. Its cost is recorded as a loss in today\'s profit.' },
+  return: { label: 'Return to supplier', icon: Truck, tone: 'text-sky-600', help: 'The stock goes back to the supplier, who owes you its cost: as a credit to collect later, or as cash now.' },
+  replace: { label: 'Supplier replaces', icon: RotateCcw, tone: 'text-emerald-600', help: 'The supplier takes the expired goods and gives the same quantity with a new expiry date. No money changes hands.' },
+  handled: { label: 'Mark as handled', icon: CheckCircle2, tone: 'text-violet-600', help: 'The stock stays (for example sold at a discount). It stops alerting; say what was done.' },
+  fix_date: { label: 'Fix expiry date', icon: Clock, tone: 'text-amber-600', help: 'The date was entered wrongly. The batch is judged again on the new date.' },
+};
+
+/** default date to collect a supplier's refund */
+const inDays30 = () => new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10);
+
+const DONE_LABEL: Record<string, string> = { disposed: 'Disposed', returned: 'Returned', replaced: 'Replaced', handled: 'Handled' };
+
+const daysText = (d: number) => (d < 0 ? `${-d} day${d === -1 ? '' : 's'} ago` : d === 0 ? 'today' : `in ${d} day${d === 1 ? '' : 's'}`);
+
+function ExpiryTab({ branchId }: { branchId?: string }) {
+  const currency = useCurrencySymbol();
+  const { hasPermission } = usePermission();
+  const canAct = hasPermission('BACKEND:RETAIL:STOCK_MOVEMENT:CREATE');
+  const [status, setStatus] = useState<ExpiryStatus>('expired');
+  const [search, setSearch] = useState('');
+  const debounced = useDebouncedValue(search, 300);
+  const [page, setPage] = useState(1);
+  const [selected, setSelected] = useState<Record<string, ExpiryBatch>>({});
+  const [action, setAction] = useState<ExpiryAction | null>(null);
+
+  const { data, isLoading, refetch, isRefetching } = useQuery({
+    queryKey: ['expiry', status, debounced, page, branchId],
+    queryFn: () => expiryService.list({ status, search: debounced || undefined, page, limit: 50, branch_id: branchId }),
+  });
+  const batches = data?.batches ?? [];
+  const summary = data?.summary;
+  const chosen = Object.values(selected);
+  const open = status !== 'handled';
+
+  const pick = (s: ExpiryStatus) => { setStatus(s); setPage(1); setSelected({}); };
+  const toggle = (b: ExpiryBatch) => setSelected((prev) => {
+    const next = { ...prev };
+    if (next[b.uuid]) delete next[b.uuid]; else next[b.uuid] = b;
+    return next;
+  });
+  const allOnPage = batches.length > 0 && batches.every((b) => selected[b.uuid]);
+  const toggleAll = () => setSelected((prev) => {
+    const next = { ...prev };
+    for (const b of batches) { if (allOnPage) delete next[b.uuid]; else next[b.uuid] = b; }
+    return next;
+  });
+
+  return (
+    <div className="space-y-4">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        {[
+          { key: 'expired' as const, label: 'Expired, still in stock', count: summary?.expired_count, value: summary?.expired_value, cls: 'border-rose-500/30 bg-rose-500/5 text-rose-600', icon: Flame },
+          { key: 'soon' as const, label: `Expiring within ${summary?.alert_days ?? 30} days`, count: summary?.soon_count, value: summary?.soon_value, cls: 'border-amber-500/30 bg-amber-500/5 text-amber-600', icon: AlertTriangle },
+          { key: 'handled' as const, label: 'Done', count: summary?.handled_count, value: null, cls: 'border-emerald-500/30 bg-emerald-500/5 text-emerald-600', icon: CheckCircle2 },
+        ].map((c) => (
+          <button key={c.key} onClick={() => pick(c.key)}
+            className={cn('text-left rounded-2xl border p-4 transition-all', c.cls, status === c.key ? 'ring-2 ring-offset-1 ring-current/30' : 'opacity-80 hover:opacity-100')}>
+            <div className="flex items-center gap-2 text-[10px] font-black uppercase tracking-widest"><c.icon className="w-3.5 h-3.5" />{c.label}</div>
+            <p className="text-2xl font-black mt-1 text-foreground">{c.count ?? '—'} <span className="text-xs font-bold text-muted-foreground">batches</span></p>
+            {c.value !== null && <p className="text-xs text-muted-foreground">Cost {currency} {fmt(c.value)}</p>}
+          </button>
+        ))}
+      </div>
+
+      <div className="flex flex-wrap items-center gap-2">
+        {EXPIRY_FILTERS.map((f) => (
+          <button key={f.key} onClick={() => pick(f.key)}
+            className={cn('px-3 h-8 rounded-lg text-xs font-bold border transition-colors', status === f.key ? 'bg-primary text-primary-foreground border-primary' : 'border-border/50 text-muted-foreground hover:text-foreground')}>
+            {f.label}
+          </button>
+        ))}
+        <div className="relative ml-auto w-full sm:w-64">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground" />
+          <input className={cn(inputCls, 'pl-9 h-8')} placeholder="Search product…" value={search}
+            onChange={(e) => { setSearch(e.target.value); setPage(1); }} />
+        </div>
+        <button onClick={() => refetch()} className="w-8 h-8 rounded-lg border border-border/50 flex items-center justify-center text-muted-foreground hover:text-foreground">
+          <RefreshCw className={cn('w-3.5 h-3.5', isRefetching && 'animate-spin')} />
+        </button>
+      </div>
+
+      {open && canAct && chosen.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2 rounded-xl border border-primary/30 bg-primary/5 px-4 py-2.5">
+          <span className="text-xs font-bold mr-2">
+            {chosen.length} selected · cost {currency} {fmt(chosen.reduce((s, b) => s + Number(b.cost_value), 0))}
+          </span>
+          {(Object.keys(EXPIRY_ACTIONS) as ExpiryAction[]).map((a) => {
+            const A = EXPIRY_ACTIONS[a];
+            return (
+              <Button key={a} size="sm" variant="outline" onClick={() => setAction(a)} className="h-8 text-xs">
+                <A.icon className={cn('w-3.5 h-3.5', A.tone)} />{A.label}
+              </Button>
+            );
+          })}
+          <button onClick={() => setSelected({})} className="ml-auto text-xs text-muted-foreground hover:text-foreground">Clear</button>
+        </div>
+      )}
+
+      <div className="rounded-2xl border border-border/40 bg-card overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm min-w-[820px]">
+            <thead>
+              <tr className="border-b border-border/30 bg-muted/20">
+                {open && canAct && (
+                  <th className="px-4 py-3 w-8"><input type="checkbox" checked={allOnPage} onChange={toggleAll} aria-label="Select all on this page" /></th>
+                )}
+                {['Product', 'Quantity', 'Cost', 'Expiry', open ? 'Last supplier' : 'Done', open && canAct ? 'Action' : ''].filter(Boolean).map((h) => (
+                  <th key={h} className="px-4 py-3 text-left text-[10px] font-black uppercase tracking-widest text-muted-foreground">{h}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {isLoading ? (
+                <tr><td colSpan={7}><SkeletonRows rows={6} /></td></tr>
+              ) : batches.length === 0 ? (
+                <tr><td colSpan={7}><EmptyState message={open ? 'Nothing needs action here' : 'Nothing done yet'} /></td></tr>
+              ) : batches.map((b) => (
+                <tr key={b.uuid} className={cn('border-b border-border/20 hover:bg-muted/10', selected[b.uuid] && 'bg-primary/5')}>
+                  {open && canAct && (
+                    <td className="px-4 py-3"><input type="checkbox" checked={!!selected[b.uuid]} onChange={() => toggle(b)} aria-label={`Select ${b.product_name}`} /></td>
+                  )}
+                  <td className="px-4 py-3">
+                    <div className="font-bold text-xs">{b.product_name}</div>
+                    <div className="text-[10px] text-muted-foreground font-mono">{b.product_code}</div>
+                  </td>
+                  <td className="px-4 py-3 text-xs font-bold">{fmt(b.available_quantity, 3).replace(/\.?0+$/, '')} {b.unit}</td>
+                  <td className="px-4 py-3 text-xs">{currency} {fmt(b.cost_value)}</td>
+                  <td className="px-4 py-3 text-xs">
+                    <div className={cn('font-bold', b.days_left <= 0 ? 'text-rose-600' : b.days_left <= 7 ? 'text-amber-600' : '')}>{fmtDate(b.expiry_date)}</div>
+                    <div className="text-[10px] text-muted-foreground">{b.days_left <= 0 ? `expired ${daysText(b.days_left)}` : `expires ${daysText(b.days_left)}`}</div>
+                  </td>
+                  {open ? (
+                    <td className="px-4 py-3 text-xs text-muted-foreground">{b.last_supplier_name || '—'}</td>
+                  ) : (
+                    <td className="px-4 py-3 text-xs">
+                      <div className="font-bold">{DONE_LABEL[b.expiry_action ?? ''] ?? b.expiry_action}</div>
+                      <div className="text-[10px] text-muted-foreground">{fmtDateTime(b.expiry_action_at)}{b.expiry_action_note ? ` · ${b.expiry_action_note}` : ''}</div>
+                    </td>
+                  )}
+                  {open && canAct && (
+                    <td className="px-4 py-3">
+                      <select className={cn(selectCls, 'h-8 py-0 text-xs w-40')} value=""
+                        onChange={(e) => { if (!e.target.value) return; setSelected({ [b.uuid]: b }); setAction(e.target.value as ExpiryAction); }}>
+                        <option value="">Choose action…</option>
+                        {(Object.keys(EXPIRY_ACTIONS) as ExpiryAction[]).map((a) => <option key={a} value={a}>{EXPIRY_ACTIONS[a].label}</option>)}
+                      </select>
+                    </td>
+                  )}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        {data?.meta && <Pagination meta={data.meta} page={page} onPage={setPage} />}
+      </div>
+
+      {action && (
+        <ExpiryActionModal action={action} batches={chosen} currency={currency}
+          onClose={() => setAction(null)}
+          onDone={() => { setAction(null); setSelected({}); }} />
+      )}
+    </div>
+  );
+}
+
+function ExpiryActionModal({ action, batches, currency, onClose, onDone }: {
+  action: ExpiryAction; batches: ExpiryBatch[]; currency: string; onClose: () => void; onDone: () => void;
+}) {
+  const qc = useQueryClient();
+  const A = EXPIRY_ACTIONS[action];
+  const suppliers = [...new Set(batches.map((b) => b.last_supplier_uuid).filter(Boolean))];
+  const sameSupplier = suppliers.length === 1 ? batches.find((b) => b.last_supplier_uuid)! : null;
+  const [note, setNote] = useState('');
+  const [supplierUuid, setSupplierUuid] = useState(sameSupplier?.last_supplier_uuid ?? '');
+  const [supplierName, setSupplierName] = useState(sameSupplier?.last_supplier_name ?? '');
+  const [settlement, setSettlement] = useState<'credit' | 'cash'>('credit');
+  const [dueDate, setDueDate] = useState(inDays30);
+  const [newDate, setNewDate] = useState('');
+  const value = batches.reduce((s, b) => s + Number(b.cost_value), 0);
+
+  const mutation = useMutation({
+    mutationFn: () => expiryService.act({
+      action,
+      stock_uuids: batches.map((b) => b.uuid),
+      note: note.trim() || undefined,
+      ...(action === 'return' || action === 'replace' ? { supplier_uuid: supplierUuid } : {}),
+      ...(action === 'return' ? { settlement, ...(settlement === 'credit' ? { due_date: dueDate } : {}) } : {}),
+      ...(action === 'replace' || action === 'fix_date' ? { new_expiry_date: newDate } : {}),
+    }),
+    onSuccess: (r) => {
+      qc.invalidateQueries({ queryKey: ['expiry'] });
+      qc.invalidateQueries({ queryKey: ['inventory'] });
+      qc.invalidateQueries({ queryKey: ['currentStock'] });
+      qc.invalidateQueries({ queryKey: ['stockAdjustments'] });
+      qc.invalidateQueries({ queryKey: ['credits'] });
+      toast.success(`${A.label}: ${r.batches} batch${r.batches === 1 ? '' : 'es'} done${r.adjustments?.length ? ` (${r.adjustments.join(', ')})` : ''}`);
+      onDone();
+    },
+    onError: (e: unknown) => {
+      const err = e as { response?: { data?: { message?: string; details?: { message: string }[] } } };
+      toast.error(err.response?.data?.details?.[0]?.message || err.response?.data?.message || 'Could not save');
+    },
+  });
+
+  const ready =
+    batches.length > 0 &&
+    (action !== 'return' && action !== 'replace' || !!supplierUuid) &&
+    (action !== 'replace' && action !== 'fix_date' || !!newDate) &&
+    (action !== 'handled' || note.trim().length >= 2);
+
+  return (
+    <Modal title={`${A.label} · ${batches.length} batch${batches.length === 1 ? '' : 'es'}`} open onClose={onClose}>
+      <div className="space-y-4">
+        <p className="text-xs text-muted-foreground flex gap-2"><A.icon className={cn('w-4 h-4 shrink-0', A.tone)} />{A.help}</p>
+
+        <div className="rounded-xl border border-border/40 max-h-40 overflow-y-auto divide-y divide-border/20">
+          {batches.map((b) => (
+            <div key={b.uuid} className="flex items-center justify-between px-3 py-2 text-xs">
+              <span className="font-bold truncate">{b.product_name}</span>
+              <span className="text-muted-foreground shrink-0 ml-2">
+                {fmt(b.available_quantity, 3).replace(/\.?0+$/, '')} {b.unit} · exp {fmtDate(b.expiry_date)} · {currency} {fmt(b.cost_value)}
+              </span>
+            </div>
+          ))}
+        </div>
+        {action !== 'handled' && action !== 'fix_date' && (
+          <p className="text-xs font-bold">
+            {action === 'dispose' && <>Loss recorded: <span className="text-rose-600">{currency} {fmt(value)}</span></>}
+            {action === 'return' && <>The supplier owes you: <span className="text-sky-600">{currency} {fmt(value)}</span></>}
+            {action === 'replace' && <>Goods swapped at cost {currency} {fmt(value)}; no money changes hands</>}
+          </p>
+        )}
+
+        {(action === 'return' || action === 'replace') && (
+          <Field label="Supplier" required>
+            <SupplierSearchSelect value={supplierUuid} label={supplierName} onChange={(uuid, name) => { setSupplierUuid(uuid); setSupplierName(name); }} />
+          </Field>
+        )}
+        {action === 'return' && (
+          <Field label="How the supplier pays" required>
+            <div className="grid grid-cols-2 gap-2">
+              {([['credit', 'Later (credit to collect)'], ['cash', 'Cash now']] as const).map(([k, l]) => (
+                <button key={k} type="button" onClick={() => setSettlement(k)}
+                  className={cn('h-10 rounded-xl border text-xs font-bold', settlement === k ? 'border-primary bg-primary/5 text-primary' : 'border-border/50 text-muted-foreground')}>
+                  {l}
+                </button>
+              ))}
+            </div>
+          </Field>
+        )}
+        {action === 'return' && settlement === 'credit' && (
+          <Field label="Collect by">
+            <input type="date" className={inputCls} value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
+          </Field>
+        )}
+        {(action === 'replace' || action === 'fix_date') && (
+          <Field label={action === 'replace' ? 'Expiry date of the new goods' : 'Correct expiry date'} required>
+            <input type="date" className={inputCls} value={newDate} onChange={(e) => setNewDate(e.target.value)} />
+          </Field>
+        )}
+        {action !== 'fix_date' && (
+          <Field label={action === 'handled' ? 'What was done' : 'Note'} required={action === 'handled'}>
+            <input className={inputCls} maxLength={200} value={note} onChange={(e) => setNote(e.target.value)}
+              placeholder={action === 'handled' ? 'e.g. selling at 30% off until gone' : 'optional'} />
+          </Field>
+        )}
+
+        <div className="flex justify-end gap-2 pt-2">
+          <Button variant="outline" onClick={onClose}>Cancel</Button>
+          <Button onClick={() => mutation.mutate()} disabled={!ready || mutation.isPending}>
+            {mutation.isPending && <Loader2 className="w-4 h-4 animate-spin" />}{A.label}
+          </Button>
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
 export default function InventoryPage() {
@@ -1285,6 +1574,7 @@ export default function InventoryPage() {
 
   const tabs: { key: Tab; label: string; icon: React.ElementType }[] = [
     { key: 'stock', label: 'Stock Levels', icon: Boxes },
+    { key: 'expiry', label: 'Expiry', icon: Clock },
     { key: 'movements', label: 'Movements', icon: History },
     { key: 'adjustments', label: 'Adjustments', icon: ClipboardList },
   ];
@@ -1323,6 +1613,11 @@ export default function InventoryPage() {
         {tab === 'stock' && (
           <motion.div key="stock" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }}>
             <StockTab businessId={businessId} branchId={activeBranch?.uuid} />
+          </motion.div>
+        )}
+        {tab === 'expiry' && (
+          <motion.div key="expiry" initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }}>
+            <ExpiryTab branchId={activeBranch?.uuid} />
           </motion.div>
         )}
         {tab === 'movements' && (
