@@ -284,6 +284,9 @@ mailbox, and only nginx is reachable from the internet. Tested next to other Doc
    `ENCRYPTION_KEY` must be the same as before, otherwise saved AI keys cannot be read.
 4. Start with `sh docker/deploy.sh`, then set up nginx and the certificate as written in
    `docker/nginx/peek-erp.conf`.
+5. A server for a single client: set `PUBLIC_SITE=false` in `.env`. The address then opens the
+   login, and nobody from outside can sign up or send the contact form. For SMS receipts enter the
+   notify.lk account in `NOTIFY_LK_*`.
 
 **Update:** merge `development` into `release`, push, then run `sh docker/deploy.sh` on the server.
 It makes a backup of the data first. Backups stay in `backups/`; copy them to another place too.

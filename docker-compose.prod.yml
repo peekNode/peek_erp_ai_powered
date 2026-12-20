@@ -137,6 +137,10 @@ services:
       PORT: 3003
       DB_NAME: peek_erp_notification
       ENCRYPTION_KEY: ${ENCRYPTION_KEY:?}
+      # SMS (notify.lk). Empty = no SMS is sent
+      NOTIFY_LK_USER_ID: ${NOTIFY_LK_USER_ID:-}
+      NOTIFY_LK_API_KEY: ${NOTIFY_LK_API_KEY:-}
+      NOTIFY_LK_SENDER_ID: ${NOTIFY_LK_SENDER_ID:-}
     command: node apps/notification/src/server.js
 
   api-gateway:
@@ -145,6 +149,8 @@ services:
       <<: *backend-env
       PORT: 8000
       RATE_LIMIT_MAX: ${RATE_LIMIT_MAX:-5000} # per user in 15 minutes; billing is request-heavy
+      # false = no sign-up and no contact form from outside (a server for a single client)
+      PUBLIC_SITE: ${PUBLIC_SITE:-true}
     command: node apps/api-gateway/src/server.js
     ports:
       - "127.0.0.1:${GATEWAY_PORT:-15800}:8000"
@@ -165,6 +171,8 @@ services:
       args:
         API_GATEWAY_URL: http://api-gateway:8000
         NEXT_PUBLIC_NOTIFICATION_WS_URL: /
+        # false = no public page: the address opens the login (for a single client's server)
+        NEXT_PUBLIC_PUBLIC_SITE: ${PUBLIC_SITE:-true}
     image: peek-erp-frontend:prod
     restart: unless-stopped
     init: true

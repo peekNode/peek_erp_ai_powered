@@ -64,6 +64,15 @@ app.use(
  * authMiddleware is a pure synchronous JWT decode — no DB calls — so this is safe.
  */
 app.use(correlationMiddleware);
+// A server for a single client (PUBLIC_SITE=false) takes no sign-ups or contact requests from outside
+if (process.env.PUBLIC_SITE === 'false') {
+  const closed = new Set(['/api/v1/auth/register', '/api/v1/contact-requests']);
+  app.use((req, res, next) =>
+    req.method === 'POST' && closed.has(req.path.replace(/\/+$/, ''))
+      ? res.status(404).json({ success: false, message: 'Not found' })
+      : next(),
+  );
+}
 app.use(requestLogger);
 app.use(authMiddleware); // must be before rateLimiter
 app.use(rateLimiter()); // keyed by req.user.uuid (falls back to IP)
