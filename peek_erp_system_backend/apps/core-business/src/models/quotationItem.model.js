@@ -15,7 +15,7 @@ QuotationItem.init(
     name: { type: DataTypes.STRING(255), allowNull: false },
     sku: { type: DataTypes.STRING(100), allowNull: true },
     unit: { type: DataTypes.STRING(50), allowNull: true },
-    quantity: { type: DataTypes.DECIMAL(10, 2), allowNull: false },
+    quantity: { type: DataTypes.DECIMAL(12, 3), allowNull: false },
     selling_price: { type: DataTypes.DECIMAL(15, 2), allowNull: false },
     discount_per_unit: { type: DataTypes.DECIMAL(15, 2), allowNull: false, defaultValue: 0 },
     cost_per_unit: { type: DataTypes.DECIMAL(15, 2), allowNull: true },

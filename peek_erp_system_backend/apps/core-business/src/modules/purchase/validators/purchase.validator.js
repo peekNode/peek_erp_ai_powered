@@ -10,7 +10,7 @@ const installmentPlanSchema = Joi.object({
 const purchaseItemSchema = Joi.object({
   purchase_item_code: Joi.string().max(30).optional(),
   stock_uuid: Joi.string().uuid().required(),
-  quantity: Joi.number().positive().min(0.01).required(),
+  quantity: Joi.number().positive().min(0.001).required(),
   purchase_price: Joi.number().positive().required(),
   price_code: Joi.string().max(50).optional().allow(null, ''),
   selling_price: Joi.number().min(0).required(),
@@ -45,7 +45,7 @@ const queryPurchaseSchema = Joi.object({
 const purchaseReturnItemSchema = Joi.object({
   purchase_return_item_id: Joi.string().max(30).optional(),
   product_id: Joi.string().uuid().required(),
-  quantity: Joi.number().positive().min(0.01).required(),
+  quantity: Joi.number().positive().min(0.001).required(),
   unit_cost: Joi.number().positive().required(),
   condition_status: Joi.string().valid('good', 'damaged', 'expired', 'defective').required(),
 });

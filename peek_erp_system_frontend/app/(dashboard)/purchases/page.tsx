@@ -704,7 +704,7 @@ function ItemsStep({
                   <label className="text-[9px] font-black text-muted-foreground uppercase tracking-widest mb-1 block">
                     Quantity *
                   </label>
-                  <Input type="number" step="0.01" min="0.01"
+                  <Input type="number" step="0.001" min="0.001"
                     value={form.quantity} onChange={f('quantity')}
                     className={fieldCls} placeholder="0" />
                 </div>

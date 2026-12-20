@@ -28,7 +28,7 @@ StockAdjustmentItem.init(
       allowNull: true,
     },
     quantity: {
-      type: DataTypes.DECIMAL(10, 2),
+      type: DataTypes.DECIMAL(12, 3),
       allowNull: false,
       validate: { min: 0.01 },
     },

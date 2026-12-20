@@ -48,7 +48,7 @@ const schemas = {
   prepare: Joi.object({ type: Joi.string().valid(...Object.keys(TYPES)).required(), branch_id: uuid.allow(null) }),
   approve: Joi.object({
     lines: Joi.array().max(200).items(
-      Joi.object({ index: Joi.number().integer().min(0).required(), quantity: Joi.number().min(0).max(100_000).precision(2).required() }),
+      Joi.object({ index: Joi.number().integer().min(0).required(), quantity: Joi.number().min(0).max(100_000).precision(3).required() }),
     ).default([]),
   }),
   reject: Joi.object({ note: Joi.string().trim().max(300).allow('', null) }),

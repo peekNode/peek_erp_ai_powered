@@ -514,7 +514,7 @@ function ProductInput({
                   </label>
                   <input
                     ref={qtyRef}
-                    type="number" min="0.01" step="0.01"
+                    type="number" min="0.001" step="0.001"
                     className="w-full h-9 rounded-lg border border-border/50 bg-background px-2.5 text-sm font-bold focus:outline-none focus:ring-1 focus:ring-primary/50 text-center"
                     value={form.quantity}
                     onChange={(e) => setForm((f) => ({ ...f, quantity: e.target.value }))}
@@ -823,8 +823,8 @@ function CartList({
                       <label className="text-[10px] font-bold text-muted-foreground uppercase tracking-wide block mb-1">Qty</label>
                       <input
                         type="number"
-                        min="0.01"
-                        step="0.01"
+                        min="0.001"
+                        step="0.001"
                         value={editForm.quantity}
                         onChange={(e) => setEditForm((f) => ({ ...f, quantity: e.target.value }))}
                         className="w-full h-8 rounded-lg border border-border bg-background px-2 text-sm font-bold text-center tabular-nums focus:outline-none focus:ring-1 focus:ring-primary/50"
@@ -1214,15 +1214,15 @@ function ReturnModal({
                           </label>
                           <input
                             type="number"
-                            min={1}
+                            min={0.001}
                             max={r.originalQty}
-                            step={1}
+                            step={0.001}
                             value={r.returnQty}
                             onChange={(e) =>
                               updateRow(i, {
                                 returnQty: Math.min(
                                   r.originalQty,
-                                  Math.max(0.01, parseFloat(e.target.value) || 0),
+                                  Math.max(0.001, parseFloat(e.target.value) || 0),
                                 ),
                               })
                             }
@@ -2651,7 +2651,7 @@ export default function SalesPage() {
                             <input
                               type="number"
                               min="0"
-                              step="0.01"
+                              step="0.001"
                               value={nonStockForm.quantity}
                               onChange={(e) => setNonStockForm((p) => ({ ...p, quantity: e.target.value }))}
                               className="w-full h-9 rounded-lg border border-border/60 bg-background px-3 text-sm font-bold tabular-nums focus:outline-none focus:ring-2 focus:ring-primary/20"

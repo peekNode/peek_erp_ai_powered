@@ -55,8 +55,9 @@ DailyAnalytics.init(
       type: DataTypes.INTEGER,
       defaultValue: 0,
     },
+    // goods sold by weight or volume (1.5 kg) make this a decimal
     total_items_sold: {
-      type: DataTypes.INTEGER,
+      type: DataTypes.DECIMAL(14, 3),
       defaultValue: 0,
     },
     average_order_value: {

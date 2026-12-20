@@ -45,8 +45,7 @@ Also in the data: weekday, payday and time-of-day patterns, Christmas, Avurudu (
 Ramadan, Valentine's Day, school terms, hot and rainy seasons, less meat on full-moon days, card payments
 growing, and products that are bought together (rice + lentils, tea + sugar, bread + margarine).
 
-Quantities are whole packs: the app stores "items sold per day" as a whole number, so 1.5 kg lines
-would break its daily analytics.
+Quantities are whole packs, as a supermarket sells them.
 
 ## Files
 

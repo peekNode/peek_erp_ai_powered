@@ -1,7 +1,7 @@
 const Joi = require('joi');
 
 const line = {
-  quantity: Joi.number().positive().min(0.01).max(99999999).precision(2).required(),
+  quantity: Joi.number().positive().min(0.001).max(99999999).precision(3).required(),
   selling_price: Joi.number().positive().max(1e12).precision(2).required(),
   discount_per_unit: Joi.number().min(0).max(Joi.ref('selling_price')).precision(2).default(0),
 };

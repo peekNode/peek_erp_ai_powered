@@ -15,7 +15,7 @@ const salesItemSchema = Joi.object({
   sales_item_code: Joi.string().max(30).optional(),
   stock_uuid: Joi.string().uuid().required(),
   product_uuid: Joi.string().uuid().optional().allow(null, ''),
-  quantity: Joi.number().positive().min(0.01).required(),
+  quantity: Joi.number().positive().min(0.001).required(),
   selling_price: Joi.number().positive().required(),
   discount_per_unit: Joi.number().min(0).default(0),
   use_installment: Joi.boolean().optional().default(false),
@@ -26,7 +26,7 @@ const salesItemSchema = Joi.object({
 const nonStockSalesItemSchema = Joi.object({
   name: Joi.string().max(255).min(2).required(),
   unit: Joi.string().max(50).optional().allow(null, ''),
-  quantity: Joi.number().positive().min(0.01).required(),
+  quantity: Joi.number().positive().min(0.001).required(),
   cost_per_unit: Joi.number().min(0).required(),
   selling_price: Joi.number().positive().required(),
   discount_per_unit: Joi.number().min(0).default(0),
@@ -140,14 +140,14 @@ const querySalesSchema = Joi.object({
 // ── Return Item ───────────────────────────────────────────────────────────────
 const returnItemSchema = Joi.object({
   stock_uuid: Joi.string().uuid().required(),
-  quantity: Joi.number().positive().min(0.01).required(),
+  quantity: Joi.number().positive().min(0.001).required(),
   return_reason: Joi.string().max(255).min(3).required(),
   condition_status: Joi.string().valid('good', 'damaged', 'expired', 'defective').required(),
 });
 
 const nonStockReturnItemSchema = Joi.object({
   non_stock_sale_item_uuid: Joi.string().uuid().required(),
-  quantity: Joi.number().positive().min(0.01).required(),
+  quantity: Joi.number().positive().min(0.001).required(),
   return_reason: Joi.string().max(255).min(3).required(),
   condition_status: Joi.string().valid('good', 'damaged', 'expired', 'defective').required(),
 });

@@ -9,6 +9,7 @@ const q = require('../data/queries');
 const { reorderPlan } = require('../tools/modules/inventory');
 
 const round2 = (v) => Math.round(v * 100) / 100;
+const round3 = (v) => Math.round(v * 1000) / 1000; // quantities: to the gram
 const amountOf = (lines) => round2(lines.reduce((s, l) => s + l.quantity * l.unit_cost, 0));
 
 /** Words of a name, for a search. Null when there is nothing to search for. */
@@ -38,7 +39,7 @@ async function namedItems(scope, items, notes) {
     const product = await resolve(q.findProducts, scope, item.product, 'Product', notes);
     if (!product) continue;
     const before = out.get(product.id)?.quantity || 0;
-    out.set(product.id, { product_id: product.id, product: product.name, quantity: round2(before + item.quantity) });
+    out.set(product.id, { product_id: product.id, product: product.name, quantity: round3(before + item.quantity) });
   }
   return [...out.values()];
 }
@@ -201,4 +202,4 @@ const BUILDERS = { purchase_order: purchaseOrders, stock_transfer: transfers, ex
 /** @returns {Promise<{ drafts: object[], notes: string[] }>} */
 const buildDrafts = (ctx, type, input) => BUILDERS[type](ctx, input);
 
-module.exports = { buildDrafts, amountOf, fromBatches, round2 };
+module.exports = { buildDrafts, amountOf, fromBatches, round2, round3 };

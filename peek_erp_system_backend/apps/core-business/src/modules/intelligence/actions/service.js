@@ -18,7 +18,7 @@ const { clearToolCache } = require('../tools/cache');
 const { t, label } = require('../locales');
 const { redact } = require('../safety/redact');
 const { TYPES, mayPrepare, mayApprove, changed } = require('./types');
-const { buildDrafts, amountOf, round2 } = require('./drafts');
+const { buildDrafts, amountOf, round2, round3 } = require('./drafts');
 
 const within = (ctx, branchIds) =>
   !ctx.accessibleBranchIds || branchIds.every((id) => ctx.accessibleBranchIds.includes(id));
@@ -113,7 +113,7 @@ function correctedLines(lines, corrections = []) {
   const byIndex = new Map(corrections.map((c) => [c.index, c.quantity]));
   for (const index of byIndex.keys()) if (!lines[index]) throw ApiError.badRequest('Unknown line');
   const out = lines
-    .map((l, i) => (byIndex.has(i) ? { ...l, quantity: round2(byIndex.get(i)) } : l))
+    .map((l, i) => (byIndex.has(i) ? { ...l, quantity: round3(byIndex.get(i)) } : l))
     .filter((l) => l.quantity > 0);
   if (!out.length) throw ApiError.badRequest('Nothing is left to approve. Reject the draft instead.');
   return out;
