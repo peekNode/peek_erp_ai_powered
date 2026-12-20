@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import {
+  Barcode,
   LayoutDashboard,
   Building2,
   Users,
@@ -92,6 +93,13 @@ const sidebarItems: SidebarGroup[] = [
         name: "Products",
         href: ROUTES.BUSINESS.PRODUCTS,
         icon: Store,
+        exact: true,
+        requiredPermission: "product:product:list",
+      },
+      {
+        name: "Labels & Price Tags",
+        href: ROUTES.BUSINESS.LABELS,
+        icon: Barcode,
         requiredPermission: "product:product:list",
       },
       {

@@ -23,6 +23,7 @@ export const ROUTES = {
   },
   BUSINESS: {
     PRODUCTS: '/products',
+    LABELS: '/products/labels',
     INVENTORY: '/inventory',
     SALES: '/sales',
     PURCHASES: '/purchases',
