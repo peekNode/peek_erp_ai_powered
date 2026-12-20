@@ -2013,6 +2013,11 @@ function CheckoutQueueTab() {
 
 // ─── Main Page ────────────────────────────────────────────────────────────────
 
+/** Name of the browser tab that shows the customer display; one per browser */
+const CUSTOMER_DISPLAY_TAB = 'peek_customer_display';
+/** That tab, remembered while the app runs (moving between pages keeps it) */
+let customerDisplayTab: Window | null = null;
+
 export default function SalesPage() {
   const { activeBranch, activeBusiness } = useBusinessStore();
   const { user } = useAuthStore();
@@ -2028,7 +2033,6 @@ export default function SalesPage() {
     staleTime: 60_000,
   });
   const customerDisplayOn = customerDisplayStatus?.enabled === true;
-  const customerDisplayWindowRef = useRef<Window | null>(null);
   const customerDisplayAutoOpenedRef = useRef(false);
 
   const { ctx: printCtx } = usePrintContext();
@@ -2223,29 +2227,66 @@ export default function SalesPage() {
     resetSuggestions();
   }, [resetSuggestions]);
 
-  const openCustomerDisplay = useCallback(async () => {
+  /**
+   * Opens the customer display in its own tab, or reuses that tab if it is already open, so
+   * going back to POS never opens a second one. `manual`: the button was clicked, so bring the
+   * tab forward with a fresh link; otherwise an open tab is left alone unless its access is
+   * about to run out.
+   */
+  const openCustomerDisplay = useCallback(async (manual = false) => {
     const branchUuid =
       activeBranch?.uuid || (typeof window !== 'undefined' ? localStorage.getItem('active_branch_id') : null);
     if (!branchUuid) {
-      toast.error('Branch is required to open customer display');
+      if (manual) toast.error('Branch is required to open customer display');
       return;
+    }
+
+    // The remembered tab; after a page reload, look it up by name (this gives the open tab
+    // without reloading it, or a new empty one)
+    let w = customerDisplayTab && !customerDisplayTab.closed ? customerDisplayTab : null;
+    const lookedUp = !w;
+    if (!w) w = window.open('', CUSTOMER_DISPLAY_TAB);
+    if (!w) {
+      if (manual) toast.error('The browser blocked the customer display: allow pop-ups for this site');
+      return;
+    }
+    customerDisplayTab = w;
+
+    let showing = false;
+    let expiresAt = 0;
+    try {
+      showing = w.location.pathname.startsWith('/customer-display');
+      const token = new URL(w.location.href).searchParams.get('token') || '';
+      const payload = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
+      expiresAt = Number(payload.exp) * 1000 || 0;
+    } catch {
+      // empty new tab, or a link without a readable token
+    }
+    if (showing && !manual && expiresAt - Date.now() > 60 * 60 * 1000) {
+      if (lookedUp) window.focus(); // keep the cashier on the billing screen
+      return; // open and still valid: leave it as it is
     }
 
     try {
       const { customer_display_url } = await pairCustomerDisplay(branchUuid);
-      const w = window.open(customer_display_url, 'peek_customer_display', 'noopener,noreferrer');
-      if (w) customerDisplayWindowRef.current = w;
-    } catch (e: any) {
-      toast.error(e?.message || 'Failed to open customer display');
+      w.location.href = customer_display_url;
+      if (manual) w.focus();
+    } catch (e: unknown) {
+      if (!showing) {
+        w.close();
+        customerDisplayTab = null;
+      }
+      const err = e as { response?: { data?: { message?: string } }; message?: string };
+      if (manual) toast.error(err.response?.data?.message || err.message || 'Failed to open customer display');
     }
   }, [activeBranch?.uuid]);
 
-  // Auto-open customer display when POS loads (can still be closed manually)
+  // When POS loads: open the customer display, or reuse the one already open
   useEffect(() => {
     if (customerDisplayAutoOpenedRef.current) return;
     if (!activeBranch?.uuid || !customerDisplayOn) return;
     customerDisplayAutoOpenedRef.current = true;
-    openCustomerDisplay();
+    openCustomerDisplay(false);
   }, [activeBranch?.uuid, customerDisplayOn, openCustomerDisplay]);
 
   // POS → customer display sync (never blocks billing)
@@ -2508,7 +2549,7 @@ export default function SalesPage() {
           <div className="flex items-center gap-1.5 rounded-xl border border-border/50 p-1">
             <button
               type="button"
-              onClick={openCustomerDisplay}
+              onClick={() => openCustomerDisplay(true)}
               className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold text-muted-foreground hover:text-foreground hover:bg-muted/40 transition-all"
               title="Open customer display"
             >
