@@ -1,4 +1,5 @@
 import apiClient from './apiClient';
+import { fetchAll } from './fetchAll';
 import { API_ROUTES } from '@/constants/routes';
 import { Supplier, SupplierContract } from '@/types/crm.types';
 import { ApiResponse } from '@/types/api.types';
@@ -7,12 +8,7 @@ export const supplierService = {
   // ── Suppliers ──────────────────────────────────────────────────────────────
 
   async getSuppliers(params?: Record<string, any>): Promise<Supplier[]> {
-    const response = await apiClient.get<ApiResponse<{ suppliers: Supplier[]; meta: unknown }>>(
-      API_ROUTES.BUSINESS.SUPPLIERS,
-      { params },
-    );
-    const payload = response.data.data;
-    return Array.isArray(payload) ? payload : (payload?.suppliers ?? []);
+    return fetchAll<Supplier>(API_ROUTES.BUSINESS.SUPPLIERS, 'suppliers', params);
   },
 
   async getSupplierByUuid(uuid: string): Promise<Supplier> {

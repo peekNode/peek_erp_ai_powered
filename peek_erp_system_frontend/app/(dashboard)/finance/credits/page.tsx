@@ -248,7 +248,13 @@ export default function CreditsPage() {
                     <tr key={c.uuid} className={cn('border-b border-border/20 hover:bg-muted/10 transition-colors', overdue && 'bg-rose-500/5')}>
                       <td className="px-4 py-3 font-mono text-xs font-bold">{c.credit_code}</td>
                       <td className="px-4 py-3 capitalize text-xs font-medium">{c.credit_type}</td>
-                      <td className="px-4 py-3 text-xs text-muted-foreground capitalize">{c.connected_party_type}</td>
+                      <td className="px-4 py-3 text-xs">
+                        <div className="font-medium">{c.party_name || '—'}</div>
+                        <div className="text-[10px] text-muted-foreground">
+                          <span className="capitalize">{c.connected_party_type}</span>
+                          {c.party_phone ? ` · ${c.party_phone}` : ''}
+                        </div>
+                      </td>
                       <td className="px-4 py-3 text-xs font-bold">{fmt(Number(c.amount))}</td>
                       <td className="px-4 py-3 text-xs font-black text-primary">{fmt(outstanding)}</td>
                       <td className="px-4 py-3 text-xs text-muted-foreground">{fmtDate(c.start_date)}</td>

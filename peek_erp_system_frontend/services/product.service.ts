@@ -1,4 +1,5 @@
 import apiClient from './apiClient';
+import { fetchAll } from './fetchAll';
 import { API_ROUTES } from '@/constants/routes';
 import { ApiResponse } from '@/types/api.types';
 import {
@@ -139,9 +140,7 @@ export const productService = {
   // ── Categories ──────────────────────────────────────────────────────────────
 
   async getCategories(params?: Record<string, any>): Promise<Category[]> {
-    const response = await apiClient.get<ApiResponse<any>>(API_ROUTES.BUSINESS.CATEGORIES, { params });
-    const raw = response.data.data;
-    const list = Array.isArray(raw) ? raw : (raw?.categories ?? []);
+    const list = await fetchAll(API_ROUTES.BUSINESS.CATEGORIES, 'categories', params);
     return list.map(mapCategory);
   },
 
@@ -162,9 +161,7 @@ export const productService = {
   // ── Sub-categories ──────────────────────────────────────────────────────────
 
   async getSubcategories(params?: Record<string, any>): Promise<Subcategory[]> {
-    const response = await apiClient.get<ApiResponse<any>>(API_ROUTES.BUSINESS.SUBCATEGORIES, { params });
-    const raw = response.data.data;
-    const list = Array.isArray(raw) ? raw : (raw?.subCategories ?? []);
+    const list = await fetchAll(API_ROUTES.BUSINESS.SUBCATEGORIES, 'subCategories', params);
     return list.map(mapSubcategory);
   },
 
@@ -185,9 +182,7 @@ export const productService = {
   // ── Brands ──────────────────────────────────────────────────────────────────
 
   async getBrands(params?: Record<string, any>): Promise<Brand[]> {
-    const response = await apiClient.get<ApiResponse<any>>(API_ROUTES.BUSINESS.BRANDS, { params });
-    const raw = response.data.data;
-    const list = Array.isArray(raw) ? raw : (raw?.brands ?? []);
+    const list = await fetchAll(API_ROUTES.BUSINESS.BRANDS, 'brands', params);
     return list.map(mapBrand);
   },
 

@@ -71,6 +71,9 @@ export interface Credit {
   amount: number;
   connected_party_type: 'supplier' | 'customer' | 'other';
   connected_party_uuid: string;
+  /** the customer's or supplier's name and phone, sent with the list */
+  party_name?: string | null;
+  party_phone?: string | null;
   start_date: string;
   due_date: string;
   status: 'active' | 'partially_paid' | 'settled';

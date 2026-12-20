@@ -83,6 +83,16 @@ class CreditRepository {
 
     return await Credit.findAndCountAll({
       where,
+      // who the credit is with, by name: customers and suppliers live in this database
+      attributes: {
+        include: ['name', 'phone'].map((col) => [
+          literal(`CASE "Credit"."connected_party_type"
+            WHEN 'customer' THEN (SELECT c.${col} FROM customers c WHERE c.uuid = "Credit"."connected_party_uuid")
+            WHEN 'supplier' THEN (SELECT s.${col} FROM suppliers s WHERE s.uuid = "Credit"."connected_party_uuid")
+          END`),
+          `party_${col}`,
+        ]),
+      },
       include: [{ model: CreditPayment, as: 'payments', required: false }],
       limit,
       offset,
