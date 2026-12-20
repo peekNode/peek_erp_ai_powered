@@ -142,6 +142,8 @@ const DEFINITIONS = {
     { key: 'installment_due_alert_enabled',   label: 'Installment Due Alerts Enabled',   data_type: 'boolean', default_value: 'true',  is_business_level: true },
     { key: 'expiry_alert_enabled',            label: 'Product Expiry Alerts Enabled',    data_type: 'boolean', default_value: 'true',  is_business_level: true },
     { key: 'scheduler_interval_hours',        label: 'Scheduler Check Interval (hours)', data_type: 'number',  default_value: '1',     is_business_level: true, is_system: true, validation_rules: { min: 1, max: 24 } },
+    { key: 'sale_sms_enabled',              label: 'SMS Receipt to Customers',         data_type: 'boolean', default_value: 'true',  is_business_level: true },
+    { key: 'sale_sms_text',                 label: 'SMS Receipt Text ({name}, {bill}, {amount})', data_type: 'string', default_value: 'Thank you {name}! Your purchase #{bill} for LKR {amount} has been recorded.', is_business_level: true, validation_rules: { maxLength: 300 } },
   ],
 
   Dashboard: [

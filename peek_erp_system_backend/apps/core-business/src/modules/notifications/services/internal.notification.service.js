@@ -133,6 +133,44 @@ class InternalNotificationService {
     });
   }
 
+  /**
+   * SMS receipt to the customer of a completed sale (notify.lk via the notification service).
+   * The owner switches it off or changes the text in Settings > Notification.
+   * Placeholders in the text: {name}, {bill}, {amount}.
+   */
+  sendSaleSms(businessId, { customerUuid, salesNo, amount }) {
+    if (!customerUuid) return;
+    if (!settingsCache.getForBusiness(businessId, 'Notification.sale_sms_enabled', true)) return;
+    setImmediate(async () => {
+      try {
+        const { Customer } = require('../../../models');
+        const customer = await Customer.findOne({
+          where: { uuid: customerUuid, business_id: businessId },
+          attributes: ['name', 'phone'],
+        });
+        if (!customer?.phone) return;
+        const template = settingsCache.getForBusiness(
+          businessId,
+          'Notification.sale_sms_text',
+          'Thank you {name}! Your purchase #{bill} for LKR {amount} has been recorded.',
+        );
+        const message = String(template)
+          .replace(/\{name\}/g, customer.name || 'customer')
+          .replace(/\{bill\}/g, salesNo)
+          .replace(/\{amount\}/g, Number(amount || 0).toFixed(2));
+        this._post(
+          '/internal/sms/send',
+          { to: customer.phone, message, event_type: 'sale_receipt', context: { business_id: businessId, sales_no: salesNo } },
+          (err) => {
+            if (err) logger.warn(`[Notif] Sale SMS for ${salesNo} failed: ${err.message}`);
+          },
+        );
+      } catch (e) {
+        logger.warn(`[Notif] Sale SMS for ${salesNo} failed: ${e.message}`);
+      }
+    });
+  }
+
   // ── Sales ──────────────────────────────────────────────────────────────────
 
   notifySaleCompleted(businessId, branchId, salesNo, amount, paymentMethod = 'cash') {

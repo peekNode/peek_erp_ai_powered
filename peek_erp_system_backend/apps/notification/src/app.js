@@ -27,6 +27,8 @@ app.use('/notif/api/v1/notifications', require('./modules/notifications/notifica
 // Internal socket-emit endpoint — used by other services (core-business etc.) to push
 // real-time events to connected clients without going through the full notification pipeline.
 app.use('/internal/socket', require('./routes/socket.internal.routes'));
+// Internal SMS endpoint (notify.lk), e.g. a receipt to a customer after a sale
+app.use('/internal/sms', require('./routes/sms.internal.routes'));
 
 app.get('/health', (req, res) => {
   res.json({ status: 'ok', service: 'notification', version: '2.0.0' });

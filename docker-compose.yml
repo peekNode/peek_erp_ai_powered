@@ -162,6 +162,10 @@ services:
       PORT: 3003
       DB_NAME: peek_erp_notification
       ENCRYPTION_KEY: ${ENCRYPTION_KEY}
+      # SMS (notify.lk). Empty = no SMS is sent
+      NOTIFY_LK_USER_ID: ${NOTIFY_LK_USER_ID:-}
+      NOTIFY_LK_API_KEY: ${NOTIFY_LK_API_KEY:-}
+      NOTIFY_LK_SENDER_ID: ${NOTIFY_LK_SENDER_ID:-}
     command: npx nodemon -L -P 1000 --watch apps/notification/src apps/notification/src/server.js
     ports:
       - "3003:3003"

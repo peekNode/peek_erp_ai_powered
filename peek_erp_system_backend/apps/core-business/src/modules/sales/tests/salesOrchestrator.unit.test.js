@@ -28,6 +28,7 @@ jest.mock('../repositories/return.repository');
 jest.mock('../../analytics/services/internal.service');
 jest.mock('../../notifications/services/internal.notification.service', () => ({
   notifySaleCompleted: jest.fn(),
+  sendSaleSms: jest.fn(),
   notifyReturnApproved: jest.fn(),
   notifyCreditCreated: jest.fn(),
   notifyInstallmentCreated: jest.fn(),

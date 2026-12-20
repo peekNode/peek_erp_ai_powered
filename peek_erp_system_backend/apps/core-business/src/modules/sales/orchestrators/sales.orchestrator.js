@@ -28,6 +28,9 @@ const { uniqueRef } = require('../../../utils/uniqueRef');
 const ApiError = require('../../../utils/ApiError');
 const logger = require('../../../globals/logger');
 
+/** Run fn once the transaction is saved (right away if it has no commit hook) */
+const afterCommit = (t, fn) => (typeof t?.afterCommit === 'function' ? t.afterCommit(fn) : fn());
+
 class SalesOrchestrator {
   /**
    * EXECUTE SALE — the main POS transaction.
@@ -269,6 +272,10 @@ class SalesOrchestrator {
       totalAmount,
       payment_method,
     );
+    // SMS receipt, only once the sale is saved
+    afterCommit(transaction, () =>
+      internalNotificationService.sendSaleSms(businessId, { customerUuid: customer_uuid, salesNo, amount: totalAmount }),
+    );
 
     logger.info(
       `SalesOrchestrator: Sale ${sale.uuid} (${salesNo}) completed. Total: ${totalAmount}`,
@@ -450,6 +457,10 @@ class SalesOrchestrator {
     } catch (e) {
       logger.warn(`SalesOrchestrator: Analytics update failed (non-critical): ${e.message}`);
     }
+
+    afterCommit(transaction, () =>
+      internalNotificationService.sendSaleSms(businessId, { customerUuid: sale.customer_uuid, salesNo, amount: totalAmount }),
+    );
 
     logger.info(`SalesOrchestrator: Draft ${sale.uuid} completed.`);
     return sale;
