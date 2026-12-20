@@ -60,6 +60,15 @@ const date = (value: string) =>
     day: '2-digit', month: 'short', year: 'numeric',
   });
 
+const dateTime = (value: string) =>
+  new Date(value).toLocaleString('en-GB', {
+    day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: true,
+  });
+
+const PAYMENT_NAMES: Record<string, string> = {
+  cash: 'Cash', bank: 'Bank transfer', cheque: 'Cheque', credit: 'Credit',
+};
+
 const itemName = (item: SaleItem) => item.product?.name ?? item.stock?.product?.name ?? item.stock_uuid;
 
 // ── Layouts ───────────────────────────────────────────────────────────────────
@@ -90,50 +99,69 @@ function totals(doc: PrintDocument, currency: string) {
 }
 
 function rollLayout(doc: PrintDocument, ctx: PrintContext) {
-  const contact = [ctx.address, ctx.phone && `Tel: ${ctx.phone}`].filter(Boolean) as string[];
+  const contact = [
+    ctx.address,
+    ctx.phone && `Tel: ${ctx.phone}`,
+    ctx.taxId && `Tax No: ${ctx.taxId}`,
+  ].filter(Boolean) as string[];
+  // Two lines per item: the name across the paper, then quantity × price and the amount
   const lines = doc.lines
-    .map(
-      (l) => `<tr>
-        <td><div class="name">${esc(l.name)}</div>${l.detail ? `<div class="detail">${esc(l.detail)}</div>` : ''}
-          ${l.discount ? `<div class="detail">Disc: -${money(l.discount)}/unit</div>` : ''}</td>
-        ${doc.priced ? `<td class="mid">${l.quantity}</td><td class="num">${money(l.price)}</td>` : ''}
-        <td class="num name">${money(l.total)}</td></tr>`,
-    )
+    .map((l) => {
+      const detail = [l.detail, l.discount ? `discount ${money(l.discount)} each` : '']
+        .filter(Boolean)
+        .map((d) => `<div class="detail">${esc(d)}</div>`)
+        .join('');
+      return doc.priced
+        ? `<div class="item"><div class="name">${esc(l.name)}</div>${detail}
+            <div class="row"><span>${esc(l.quantity)} x ${money(l.price)}</span><b>${money(l.total)}</b></div></div>`
+        : `<div class="item"><div class="row"><span class="name">${esc(l.name)}</span><b>${money(l.total)}</b></div>${detail}</div>`;
+    })
     .join('');
+  const count = doc.lines.length;
   return {
     css: `
-      body{font-family:'Courier New',Courier,monospace;font-size:11px;width:72mm;margin:0 auto;padding:3mm 0;color:#000}
-      .biz{text-align:center;font-size:16px;font-weight:900;letter-spacing:1px}
-      .center{text-align:center;font-size:10px;line-height:1.5}
-      .title{text-align:center;font-size:13px;font-weight:700;letter-spacing:2px;border-top:1px solid #000;border-bottom:1px solid #000;padding:4px 0;margin:6px 0}
-      .meta{font-size:10px;line-height:1.6}
-      .divider{border-top:1px dashed #000;margin:6px 0}
-      table{width:100%;border-collapse:collapse;font-size:10px}
-      th{border-bottom:1px solid #000;padding:3px 2px;font-size:9px;text-transform:uppercase;text-align:left}
-      td{padding:3px 2px;vertical-align:top}
-      .name{font-weight:600}.detail{font-size:9px}.mid{text-align:center}.num{text-align:right;white-space:nowrap}
-      .total{display:flex;justify-content:space-between;padding:2px 0}
-      .total.strong{font-size:13px;font-weight:900;border-top:1px solid #000;padding-top:5px;margin-top:3px}
-      .badge{text-align:right;margin-top:4px;font-size:10px;font-weight:700}
-      .notes{font-size:9px;line-height:1.5;margin-top:6px;white-space:pre-line}
-      .sign{margin:10px auto 0;text-align:center;font-size:10px;width:50mm}
+      html,body{background:#fff}
+      body{font-family:Arial,Helvetica,sans-serif;font-size:12px;line-height:1.35;font-weight:500;width:72mm;margin:0 auto;padding:2mm 1mm 3mm;color:#000;-webkit-font-smoothing:none}
+      b,.name{font-weight:700}
+      .biz{text-align:center;font-size:17px;font-weight:800;line-height:1.2}
+      .center{text-align:center;font-size:11px}
+      .title{text-align:center;font-size:13px;font-weight:800;letter-spacing:1px;border-top:1.5px solid #000;border-bottom:1.5px solid #000;padding:3px 0;margin:5px 0}
+      .row{display:flex;justify-content:space-between;gap:6px}
+      .row span:last-child,.row b:last-child{text-align:right;white-space:nowrap}
+      .meta .row{font-size:11.5px}
+      .divider{border-top:1.5px dashed #000;margin:5px 0}
+      .head{font-size:10.5px;font-weight:800;text-transform:uppercase}
+      .item{padding:3px 0;border-bottom:1px dotted #000}
+      .item:last-child{border-bottom:0}
+      .detail{font-size:11px}
+      .total{display:flex;justify-content:space-between;padding:1px 0;font-size:12.5px}
+      .total.strong{font-size:16px;font-weight:800;border-top:1.5px solid #000;border-bottom:1.5px solid #000;padding:4px 0;margin:3px 0}
+      .badge{display:flex;justify-content:space-between;font-size:12px;font-weight:700;margin-top:2px}
+      .notes{font-size:11px;margin-top:5px;white-space:pre-line}
+      .sign{margin:8px auto 0;text-align:center;font-size:11px;width:50mm}
       .sign-space{height:14mm}.sign-space img{max-height:14mm;max-width:50mm}
       .sign-line{border-top:1px solid #000;padding-top:3px;font-weight:700}
-      .branding{margin-top:8px;text-align:center;font-size:8px;letter-spacing:1px}`,
+      .thanks{text-align:center;font-size:12px;font-weight:700;margin-top:2px}
+      .branding{margin-top:5px;text-align:center;font-size:9px}`,
     body: `
       ${ctx.businessName ? `<div class="biz">${esc(ctx.businessName)}</div>` : ''}
       <div class="center">${[ctx.branchName, ...contact].filter(Boolean).map(esc).join('<br/>')}</div>
       <div class="title">${esc(doc.title)}</div>
-      <div class="meta">${rows([...doc.meta, ...doc.party])}</div>
+      <div class="meta">${[...doc.meta, ...doc.party]
+        .map(([k, v]) => `<div class="row"><span>${esc(k)}</span><b>${esc(v)}</b></div>`)
+        .join('')}</div>
       <div class="divider"></div>
-      <table><thead><tr><th>Item</th>${doc.priced ? '<th class="mid">Qty</th><th class="num">Price</th>' : ''}<th class="num">Total</th></tr></thead><tbody>${lines}</tbody></table>
+      <div class="row head"><span>${doc.priced ? 'Item / Qty x Price' : 'Description'}</span><span>Amount</span></div>
+      <div class="divider" style="margin-top:2px"></div>
+      <div class="items">${lines}</div>
       <div class="divider"></div>
       ${totals(doc, ctx.currency ?? '')}
-      ${doc.badge ? `<div class="badge">${esc(doc.badge)}</div>` : ''}
+      ${doc.priced ? `<div class="total"><span>No. of items</span><span>${count}</span></div>` : ''}
+      ${doc.badge ? `<div class="badge"><span>Payment</span><span>${esc(doc.badge)}</span></div>` : ''}
       ${doc.notes?.length ? `<div class="notes">${doc.notes.map(esc).join('\n')}</div>` : ''}
       ${signatureBlock(doc, ctx)}
-      ${doc.footer?.length ? `<div class="divider"></div><div class="center">${doc.footer.map(esc).join('<br/>')}</div>` : ''}
-      <div class="branding">powered by peek_erp</div>`,
+      ${doc.footer?.length ? `<div class="divider"></div>${doc.footer.map((f, i) => `<div class="${i === 0 ? 'thanks' : 'center'}">${esc(f)}</div>`).join('')}` : ''}
+      <div class="branding">Powered by Peek ERP</div>`,
   };
 }
 
@@ -197,7 +225,7 @@ export function documentHtml(doc: PrintDocument, ctx: PrintContext, paper: Paper
   const { css, body } = paper === 'A4' ? a4Layout(doc, ctx) : rollLayout(doc, ctx);
   return `<!DOCTYPE html><html><head><meta charset="utf-8"/><title>${esc(doc.fileName)}</title>
     <style>*{box-sizing:border-box;margin:0;padding:0}${css}
-    ${paper === 'A4' ? '@page{size:A4;margin:15mm}@media screen{body{padding:15mm 0}}' : ''}</style>
+    ${paper === 'A4' ? '@page{size:A4;margin:15mm}@media screen{body{padding:15mm 0}}' : '@page{size:80mm 200mm;margin:0}'}</style>
     </head><body>${body}</body></html>`;
 }
 
@@ -210,17 +238,29 @@ function print(doc: PrintDocument, ctx: PrintContext, paper: Paper) {
   win.document.write(documentHtml(doc, ctx, paper));
   win.document.close();
   win.focus();
-  setTimeout(() => {
+
+  const ready = async () => {
+    // measure only once fonts and pictures are in, or the length comes out wrong
+    try {
+      await win.document.fonts?.ready;
+    } catch { /* older browsers */ }
+    await Promise.all(
+      Array.from(win.document.images).map((img) =>
+        img.complete ? null : new Promise((r) => { img.onload = img.onerror = r; }),
+      ),
+    );
     if (paper === '80mm') {
-      // One page as long as the bill, so the roll is cut right after it
-      const height = Math.ceil((win.document.body.scrollHeight * 25.4) / 96) + 4;
+      // one page exactly as long as the bill: no blank paper after it, and the cutter cuts right there
+      const px = Math.ceil(win.document.body.getBoundingClientRect().height);
+      const mm = Math.ceil((px * 25.4) / 96) + 2;
       const page = win.document.createElement('style');
-      page.textContent = `@page{size:80mm ${Math.max(height, 81)}mm;margin:0}`;
+      page.textContent = `@page{size:80mm ${mm}mm;margin:0}html,body{height:auto;overflow:hidden}`;
       win.document.head.appendChild(page);
     }
     win.print();
     win.close();
-  }, 300);
+  };
+  setTimeout(() => { void ready(); }, 150);
 }
 
 // ── Documents ─────────────────────────────────────────────────────────────────
@@ -242,13 +282,16 @@ export function saleDocument(sale: Sale, ctx: PrintContext): PrintDocument {
   const gross = lines.reduce((s, l) => s + l.price! * l.quantity!, 0);
   const total = lines.reduce((s, l) => s + l.total, 0);
 
+  const paidNow = Number(sale.paid_now ?? 0);
+  const onCredit = sale.payment_method === 'credit';
   return {
-    title: 'TAX INVOICE',
+    // "Tax invoice" only for a business registered for tax
+    title: ctx.taxId ? 'TAX INVOICE' : 'INVOICE',
     fileName: `Invoice ${sale.sales_no}`,
     meta: [
-      ['Invoice #', sale.sales_no],
-      ['Date', new Date(sale.sold_at).toLocaleString()],
-      ...(ctx.staffName ? ([['Served by', ctx.staffName]] as [string, string][]) : []),
+      ['Bill No', sale.sales_no],
+      ['Date', dateTime(sale.sold_at)],
+      ...(ctx.staffName ? ([['Cashier', ctx.staffName]] as [string, string][]) : []),
     ],
     party: [
       ['Customer', sale.customer?.name ?? 'Walk-in Customer'],
@@ -260,9 +303,18 @@ export function saleDocument(sale: Sale, ctx: PrintContext): PrintDocument {
       { label: 'Subtotal', value: gross },
       ...(gross - total > 0.004 ? [{ label: 'Discount', value: gross - total, minus: true }] : []),
       { label: 'TOTAL', value: total, strong: true },
+      ...(onCredit
+        ? [
+            { label: 'Paid now', value: paidNow },
+            { label: 'Balance due (credit)', value: Math.max(0, total - paidNow) },
+          ]
+        : []),
     ],
-    badge: sale.payment_method ? `Paid by ${sale.payment_method.toUpperCase()}` : undefined,
-    footer: [ctx.footer || 'Thank you for your purchase!', 'Please keep this receipt for your records.'],
+    badge: sale.payment_method ? PAYMENT_NAMES[sale.payment_method] ?? sale.payment_method : undefined,
+    footer: [
+      ctx.footer || 'Thank you for shopping with us!',
+      'Please keep this bill for returns and warranty.',
+    ],
   };
 }
 
@@ -326,7 +378,7 @@ export function installmentReceiptDocument(
     fileName: `Receipt ${r.receipt_code}`,
     meta: [
       ['Receipt #', r.receipt_code],
-      ['Date', new Date(r.received_at).toLocaleString()],
+      ['Date', dateTime(r.received_at)],
       ['Contract', contract.contract_code],
     ],
     party: [
@@ -339,8 +391,8 @@ export function installmentReceiptDocument(
       { label: 'PAID', value: Number(r.amount), strong: true },
       { label: 'Still to pay after this', value: Number(r.balance_after) },
     ],
-    badge: `Paid by ${r.payment_method.toUpperCase()}`,
-    footer: ['Thank you. Please keep this receipt for your records.'],
+    badge: PAYMENT_NAMES[r.payment_method] ?? r.payment_method,
+    footer: ['Thank you for your payment.', 'Please keep this receipt for your records.'],
   };
 }
 

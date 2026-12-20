@@ -165,8 +165,8 @@ async function setup(branch, firstDay) {
   ctx.businessId = businessId;
   const [[saved]] = await db.sql(`SELECT count(*) FROM business_setting WHERE business_id = '${businessId}'`, db.CORE_SYSTEM);
   if (+saved === 0) {
-    // the SMS receipt as the old app sent it, signed with the shop's name
-    const own = { sale_sms_text: `Thank you {name}! Your Purchase #{bill} for LKR {amount} has been recorded. ${CONFIG.business.name}` };
+    // the SMS receipt, with the shop's name
+    const own = { sale_sms_text: `Dear {name}, thank you for shopping at ${CONFIG.business.name}. Bill {bill}, Total LKR {amount}. Please visit again.` };
     for (const [uuid, key, def, isBusiness] of await db.sql('SELECT uuid, key, default_value, is_business_level FROM settings WHERE deleted_at IS NULL', db.CORE_SYSTEM)) {
       if (isBusiness !== 't') continue;
       await api('PATCH', '/settings/business', { setting_uuid: uuid, value: String(own[key] ?? def) }, { allowFail: true });

@@ -10,6 +10,7 @@ const currentStockRepository = require('../../inventory/repositories/currentStoc
 const cashProcessor = require('../../finance/processors/cash.processor');
 const bankProcessor = require('../../finance/processors/bank.processor');
 const creditRepository = require('../../finance/repositories/credit.repository');
+const creditService = require('../../finance/services/credit.service');
 const chequeRepository = require('../../finance/repositories/cheque.repository');
 const loyaltyProcessor = require('../../customer/processors/loyalty.processor');
 const internalAnalyticsService = require('../../analytics/services/internal.service');
@@ -61,6 +62,8 @@ class SalesOrchestrator {
       cheque_due_date,
       redeemed_points,
       sold_at,
+      paid_now,
+      paid_now_method,
     } = payload;
 
     // ── Step 1: Compute totals ───────────────────────────────────────────────
@@ -203,9 +206,15 @@ class SalesOrchestrator {
         amount: totalAmount,
         sale_uuid: sale.uuid,
         sales_no: salesNo,
+        paid_now,
+        paid_now_method,
       },
       transaction,
     );
+    if (payment_method === 'credit' && Number(paid_now) > 0) {
+      await salesRepository.updatePaidNow(sale.uuid, paid_now, transaction);
+      if (typeof sale.setDataValue === 'function') sale.setDataValue('paid_now', paid_now);
+    }
 
     // ── Step 7: Earn loyalty points ──────────────────────────────────────────
     if (customer_uuid) {
@@ -274,7 +283,12 @@ class SalesOrchestrator {
     );
     // SMS receipt, only once the sale is saved
     afterCommit(transaction, () =>
-      internalNotificationService.sendSaleSms(businessId, { customerUuid: customer_uuid, salesNo, amount: totalAmount }),
+      internalNotificationService.sendSaleSms(businessId, {
+        customerUuid: customer_uuid,
+        salesNo,
+        amount: totalAmount,
+        creditDue: payment_method === 'credit' ? totalAmount - Number(paid_now || 0) : 0,
+      }),
     );
 
     logger.info(
@@ -349,8 +363,16 @@ class SalesOrchestrator {
     if (!transaction)
       throw ApiError.internal('SalesOrchestrator requires an explicit transaction.');
 
-    const { payment_method, bank_uuid, due_date, cheque_no, issued_date, cheque_due_date } =
-      paymentPayload;
+    const {
+      payment_method,
+      bank_uuid,
+      due_date,
+      cheque_no,
+      issued_date,
+      cheque_due_date,
+      paid_now,
+      paid_now_method,
+    } = paymentPayload;
 
     const stockItems = Array.isArray(sale.items) ? sale.items : [];
     const nonStockItems = Array.isArray(sale.nonStockItems) ? sale.nonStockItems : [];
@@ -419,9 +441,15 @@ class SalesOrchestrator {
         amount: totalAmount,
         sale_uuid: sale.uuid,
         sales_no: salesNo,
+        paid_now,
+        paid_now_method,
       },
       transaction,
     );
+    if (payment_method === 'credit' && Number(paid_now) > 0) {
+      await salesRepository.updatePaidNow(sale.uuid, paid_now, transaction);
+      if (typeof sale.setDataValue === 'function') sale.setDataValue('paid_now', paid_now);
+    }
 
     // Update sale status + payment_method
     await salesRepository.updateStatus(sale.uuid, 'completed', transaction);
@@ -459,7 +487,12 @@ class SalesOrchestrator {
     }
 
     afterCommit(transaction, () =>
-      internalNotificationService.sendSaleSms(businessId, { customerUuid: sale.customer_uuid, salesNo, amount: totalAmount }),
+      internalNotificationService.sendSaleSms(businessId, {
+        customerUuid: sale.customer_uuid,
+        salesNo,
+        amount: totalAmount,
+        creditDue: payment_method === 'credit' ? totalAmount - Number(paid_now || 0) : 0,
+      }),
     );
 
     logger.info(`SalesOrchestrator: Draft ${sale.uuid} completed.`);
@@ -941,6 +974,8 @@ class SalesOrchestrator {
       amount,
       sale_uuid,
       sales_no,
+      paid_now,
+      paid_now_method,
     } = opts;
 
     const txCode = uniqueRef('SAL');
@@ -988,7 +1023,7 @@ class SalesOrchestrator {
           throw ApiError.badRequest('customer_uuid is required for credit sales.');
         if (!due_date) throw ApiError.badRequest('due_date is required for credit sales.');
         const creditCode = await generateCode('CRD', businessId, creditRepository);
-        await creditRepository.create(
+        const credit = await creditRepository.create(
           {
             credit_code: creditCode,
             business_id: businessId,
@@ -1002,6 +1037,14 @@ class SalesOrchestrator {
             status: 'active',
             created_by: userId,
           },
+          transaction,
+        );
+        // part paid at the counter: the first payment on the credit
+        await creditService.payOnOpen(
+          credit,
+          businessId,
+          userId,
+          { amount: paid_now, method: paid_now_method, bank_uuid, ref: sales_no },
           transaction,
         );
         internalNotificationService.notifyCreditCreated(

@@ -136,9 +136,10 @@ class InternalNotificationService {
   /**
    * SMS receipt to the customer of a completed sale (notify.lk via the notification service).
    * The owner switches it off or changes the text in Settings > Notification.
-   * Placeholders in the text: {name}, {bill}, {amount}.
+   * Placeholders in the text: {name}, {bill}, {amount}. On a credit bill the amount still due is
+   * added at the end.
    */
-  sendSaleSms(businessId, { customerUuid, salesNo, amount }) {
+  sendSaleSms(businessId, { customerUuid, salesNo, amount, creditDue = 0 }) {
     if (!customerUuid) return;
     if (!settingsCache.getForBusiness(businessId, 'Notification.sale_sms_enabled', true)) return;
     setImmediate(async () => {
@@ -152,12 +153,15 @@ class InternalNotificationService {
         const template = settingsCache.getForBusiness(
           businessId,
           'Notification.sale_sms_text',
-          'Thank you {name}! Your purchase #{bill} for LKR {amount} has been recorded.',
+          'Dear {name}, thank you for your purchase. Bill {bill}, Total LKR {amount}. We look forward to serving you again.',
         );
-        const message = String(template)
-          .replace(/\{name\}/g, customer.name || 'customer')
+        const money = (v) =>
+          Number(v || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        let message = String(template)
+          .replace(/\{name\}/g, customer.name || 'Customer')
           .replace(/\{bill\}/g, salesNo)
-          .replace(/\{amount\}/g, Number(amount || 0).toFixed(2));
+          .replace(/\{amount\}/g, money(amount));
+        if (Number(creditDue) > 0) message += ` Balance due LKR ${money(creditDue)}.`;
         this._post(
           '/internal/sms/send',
           { to: customer.phone, message, event_type: 'sale_receipt', context: { business_id: businessId, sales_no: salesNo } },

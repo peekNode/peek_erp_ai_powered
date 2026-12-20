@@ -130,6 +130,31 @@ class CreditService {
   }
 
   /**
+   * Money paid at the counter on a credit bill (inside the bill's transaction `t`): booked as the
+   * credit's first payment, so the credit keeps the full bill amount and shows what is left.
+   */
+  async payOnOpen(credit, businessId, userId, { amount, method, bank_uuid, ref }, t) {
+    const paid = Math.round(Number(amount || 0) * 100) / 100;
+    if (paid <= 0) return null;
+    if (paid >= Number(credit.amount)) {
+      throw ApiError.badRequest(
+        'The amount paid now covers the whole bill: record it as a cash or bank payment instead of credit.',
+      );
+    }
+    if (method === 'bank' && !bank_uuid) {
+      throw ApiError.badRequest('Choose the bank account for the amount paid now.');
+    }
+    return this._payOne(
+      credit.uuid,
+      businessId,
+      userId,
+      { amount: paid, ledger_type: method === 'bank' ? 'bank' : 'cash', bank_uuid, remarks: `Paid with ${ref}` },
+      t,
+      ` (paid with ${ref})`,
+    );
+  }
+
+  /**
    * Everything about one customer or supplier: who it is, totals, and every credit with its
    * payments, oldest first.
    */
@@ -181,7 +206,7 @@ class CreditService {
 
   /**
    * One payment from (or to) a party, spread over its open credits of one type.
-   * Without `allocations` the oldest credits are paid first (earliest due date); with them,
+   * Without `allocations` the oldest bills are paid first (first come, first served); with them,
    * each listed credit gets the given amount. Everything happens in one transaction.
    */
   async payParty(businessId, userId, partyType, partyUuid, payload) {

@@ -928,6 +928,8 @@ interface PaymentPanelProps {
   onDetail: (k: string, v: string) => void;
   customer: Customer | 'walkin' | null;
   banks: Array<{ uuid: string; bank_name: string; account_number?: string }>;
+  /** the bill total, to show what stays on credit */
+  total: number;
 }
 
 const PAY_MODES: { id: PayMode; label: string; icon: React.ElementType; color: string }[] = [
@@ -937,7 +939,9 @@ const PAY_MODES: { id: PayMode; label: string; icon: React.ElementType; color: s
   { id: 'cheque', label: 'Cheque',       icon: FileText,    color: 'purple' },
 ];
 
-function PaymentPanel({ mode, onMode, details, onDetail, customer, banks }: PaymentPanelProps) {
+function PaymentPanel({ mode, onMode, details, onDetail, customer, banks, total }: PaymentPanelProps) {
+  const paidNow = Number(details.paid_now) || 0;
+  const onCredit = Math.round((total - paidNow) * 100) / 100;
   return (
     <div className="space-y-3">
       <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Payment Method</p>
@@ -996,6 +1000,39 @@ function PaymentPanel({ mode, onMode, details, onDetail, customer, banks }: Paym
             )}
             <label className="text-[9px] font-black uppercase tracking-widest text-muted-foreground block">Due Date *</label>
             <Input type="date" min={today()} value={details.due_date ?? ''} onChange={(e) => onDetail('due_date', e.target.value)} className="h-10" />
+            <label className="text-[9px] font-black uppercase tracking-widest text-muted-foreground block pt-1">Paid now (optional)</label>
+            <div className="flex gap-1.5">
+              <Input type="number" min="0" step="0.01" placeholder="0.00" value={details.paid_now ?? ''}
+                onChange={(e) => onDetail('paid_now', e.target.value)} className="h-10" />
+              <div className="flex rounded-xl border border-border/50 p-0.5 shrink-0">
+                {(['cash', 'bank'] as const).map((m) => (
+                  <button key={m} type="button" onClick={() => onDetail('paid_now_method', m)}
+                    className={cn('px-2.5 rounded-lg text-[10px] font-black uppercase',
+                      (details.paid_now_method || 'cash') === m ? 'bg-primary text-primary-foreground' : 'text-muted-foreground')}>
+                    {m}
+                  </button>
+                ))}
+              </div>
+            </div>
+            {paidNow > 0 && details.paid_now_method === 'bank' && (
+              <select
+                className="w-full h-10 rounded-xl border border-border/50 bg-background px-3 text-sm focus:outline-none focus:ring-1 focus:ring-primary/50"
+                value={details.bank_uuid ?? ''}
+                onChange={(e) => onDetail('bank_uuid', e.target.value)}
+              >
+                <option value="">Select bank…</option>
+                {banks.map((b) => (
+                  <option key={b.uuid} value={b.uuid}>{b.bank_name}{b.account_number ? ` (${b.account_number})` : ''}</option>
+                ))}
+              </select>
+            )}
+            {paidNow > 0 && (
+              <p className={cn('text-xs font-bold', onCredit <= 0 ? 'text-rose-600' : 'text-amber-700')}>
+                {onCredit <= 0
+                  ? 'This covers the whole bill: choose Cash or Bank instead.'
+                  : `Paid now ${paidNow.toFixed(2)} · on credit ${onCredit.toFixed(2)}`}
+              </p>
+            )}
           </motion.div>
         )}
 
@@ -2411,6 +2448,9 @@ export default function SalesPage() {
     if (payMode === 'credit') {
       if (!customerUuid) { toast.error('Select a customer for credit sales'); return false; }
       if (!payDetails.due_date) { toast.error('Enter a due date for credit'); return false; }
+      const paidNow = Number(payDetails.paid_now) || 0;
+      if (paidNow >= total) { toast.error('The amount paid now covers the whole bill: choose Cash or Bank'); return false; }
+      if (paidNow > 0 && payDetails.paid_now_method === 'bank' && !payDetails.bank_uuid) { toast.error('Select the bank account for the amount paid now'); return false; }
     }
     if (payMode === 'bank' && !payDetails.bank_uuid) { toast.error('Select a bank account'); return false; }
     if (payMode === 'cheque') {
@@ -2476,6 +2516,9 @@ export default function SalesPage() {
       cheque_no: payDetails.cheque_no || null,
       issued_date: payDetails.issued_date || null,
       cheque_due_date: payDetails.cheque_due_date || null,
+      ...(payMode === 'credit' && Number(payDetails.paid_now) > 0
+        ? { paid_now: Number(payDetails.paid_now), paid_now_method: (payDetails.paid_now_method || 'cash') as 'cash' | 'bank' }
+        : {}),
     };
 
     try {
@@ -2924,6 +2967,7 @@ export default function SalesPage() {
                     onDetail={(k, v) => setPayDetails((d) => ({ ...d, [k]: v }))}
                     customer={customer}
                     banks={banks}
+                    total={total}
                   />
                 </div>
 

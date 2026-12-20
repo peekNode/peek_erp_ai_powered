@@ -74,6 +74,9 @@ export interface CompletePurchasePayload {
   issued_date?: string;
   reason?: string;
   reference_no?: string;
+  /** credit bill: paid to the supplier now */
+  paid_now?: number;
+  paid_now_method?: 'cash' | 'bank';
 }
 
 // Payment payloads (legacy — kept for direct finance endpoints)

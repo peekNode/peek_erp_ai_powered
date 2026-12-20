@@ -75,6 +75,10 @@ interface PaymentDetails {
   cash_reason?: string;
   // Credit
   due_date?: string;
+  /** part of a credit bill paid to the supplier now */
+  paid_now?: string;
+  paid_now_method?: 'cash' | 'bank';
+  paid_now_bank_uuid?: string;
   // Cheque
   cheque_no?: string;
   cheque_bank_uuid?: string;
@@ -1033,6 +1037,63 @@ function ItemsStep({
 
 // ─── Step 3: Payment ─────────────────────────────────────────────────────────
 
+/** On a credit bill: what is paid now, by cash or bank; the rest stays as credit */
+function PaidNowFields({
+  total,
+  value,
+  method,
+  bankUuid,
+  banks,
+  onChange,
+  paying,
+}: {
+  total: number;
+  value: string;
+  method: 'cash' | 'bank';
+  bankUuid: string;
+  banks: BankAccount[];
+  onChange: (d: Partial<PaymentDetails>) => void;
+  paying: string;
+}) {
+  const paid = Number(value) || 0;
+  const left = Math.round((total - paid) * 100) / 100;
+  return (
+    <div className="rounded-xl border border-border/40 p-3 space-y-2">
+      <div className="grid grid-cols-[1fr_auto] gap-2 items-end">
+        <div>
+          <label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground mb-1.5 block">
+            {paying} (optional)
+          </label>
+          <Input type="number" min="0" step="0.01" placeholder="0.00" value={value}
+            onChange={(e) => onChange({ paid_now: e.target.value })} className="h-11 rounded-xl" />
+        </div>
+        <div className="flex rounded-xl border border-border/50 p-1 h-11">
+          {(['cash', 'bank'] as const).map((m) => (
+            <button key={m} type="button" onClick={() => onChange({ paid_now_method: m })}
+              className={cn('px-3 rounded-lg text-xs font-bold capitalize', method === m ? 'bg-primary text-primary-foreground' : 'text-muted-foreground')}>
+              {m}
+            </button>
+          ))}
+        </div>
+      </div>
+      {paid > 0 && method === 'bank' && (
+        <select className="w-full h-11 rounded-xl border border-border/50 bg-background px-3 text-sm"
+          value={bankUuid} onChange={(e) => onChange({ paid_now_bank_uuid: e.target.value })}>
+          <option value="">Select bank account…</option>
+          {banks.map((b) => <option key={b.uuid} value={b.uuid}>{b.bank_name}{b.account_number ? ` (${b.account_number})` : ''}</option>)}
+        </select>
+      )}
+      {paid > 0 && (
+        <p className={cn('text-xs font-bold', left <= 0 ? 'text-rose-600' : 'text-muted-foreground')}>
+          {left <= 0
+            ? 'This covers the whole bill: choose Cash or Bank instead of Credit.'
+            : `Paid now ${paid.toLocaleString('en-US', { minimumFractionDigits: 2 })} · on credit ${left.toLocaleString('en-US', { minimumFractionDigits: 2 })}`}
+        </p>
+      )}
+    </div>
+  );
+}
+
 function PaymentStep({
   mode,
   onMode,
@@ -1156,6 +1217,15 @@ function PaymentStep({
               />
             </div>
           </div>
+          <PaidNowFields
+            total={totalAmount}
+            value={details.paid_now ?? ''}
+            method={details.paid_now_method ?? 'cash'}
+            bankUuid={details.paid_now_bank_uuid ?? ''}
+            banks={banks}
+            onChange={(d) => set(d)}
+            paying="Paid to the supplier now"
+          />
         </motion.div>
       )}
 
@@ -1438,6 +1508,12 @@ function ReviewStep({
           <span className="text-muted-foreground">Method</span>
           <span className="font-bold">{modeLabel[mode]}</span>
         </div>
+        {mode === 'credit' && Number(details.paid_now) > 0 && (
+          <div className="flex justify-between text-sm">
+            <span className="text-muted-foreground">Paid now ({details.paid_now_method ?? 'cash'})</span>
+            <span className="font-bold">{Number(details.paid_now).toFixed(2)}</span>
+          </div>
+        )}
         {mode === 'credit' && details.due_date && (
           <div className="flex justify-between text-sm">
             <span className="text-muted-foreground">Due Date</span>
@@ -2087,7 +2163,11 @@ export default function PurchasesPage() {
     if (step === 2) return cart.length > 0;
     if (step === 3) {
       if (payMode === 'cash') return !!(payDetails.cash_reason?.trim());
-      if (payMode === 'credit') return !!(payDetails.due_date);
+      if (payMode === 'credit') {
+        const paid = Number(payDetails.paid_now) || 0;
+        return !!payDetails.due_date && paid < gross &&
+          !(paid > 0 && payDetails.paid_now_method === 'bank' && !payDetails.paid_now_bank_uuid);
+      }
       if (payMode === 'cheque')
         return !!(payDetails.cheque_no?.trim() && payDetails.cheque_bank_uuid);
       if (payMode === 'bank')
@@ -2104,6 +2184,10 @@ export default function PurchasesPage() {
         return 'Enter a reason for the cash payment';
       if (payMode === 'credit' && !payDetails.due_date)
         return 'Select a due date for credit payment';
+      if (payMode === 'credit' && (Number(payDetails.paid_now) || 0) >= gross)
+        return 'The amount paid now covers the whole bill: choose Cash or Bank';
+      if (payMode === 'credit' && Number(payDetails.paid_now) > 0 && payDetails.paid_now_method === 'bank' && !payDetails.paid_now_bank_uuid)
+        return 'Select the bank account for the amount paid now';
       if (payMode === 'cheque') {
         if (!payDetails.cheque_no?.trim()) return 'Enter the cheque number';
         if (!payDetails.cheque_bank_uuid) return 'Select a bank account';
@@ -2227,6 +2311,13 @@ export default function PurchasesPage() {
           payment_type: 'credit' as const,
           amount: gross,
           due_date: payDetails.due_date!,
+          ...(Number(payDetails.paid_now) > 0
+            ? {
+                paid_now: Number(payDetails.paid_now),
+                paid_now_method: payDetails.paid_now_method ?? 'cash',
+                ...(payDetails.paid_now_method === 'bank' ? { bank_uuid: payDetails.paid_now_bank_uuid } : {}),
+              }
+            : {}),
         };
         // cheque
         return {

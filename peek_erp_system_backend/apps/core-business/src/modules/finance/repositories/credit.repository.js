@@ -126,7 +126,7 @@ class CreditRepository {
 
   /**
    * The open credits of one party, locked for a payment, in the order they are paid off:
-   * earliest due date first. `paid` = what is already paid on each.
+   * first come, first served (the oldest bill first). `paid` = what is already paid on each.
    */
   async findOpenPartyCreditsLock(businessId, partyType, partyUuid, transaction) {
     return await Credit.findAll({
@@ -148,7 +148,6 @@ class CreditRepository {
         ],
       },
       order: [
-        ['due_date', 'ASC'],
         ['start_date', 'ASC'],
         ['created_at', 'ASC'],
       ],

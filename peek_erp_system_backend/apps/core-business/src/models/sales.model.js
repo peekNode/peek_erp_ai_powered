@@ -40,6 +40,11 @@ Sales.init(
       type: DataTypes.DECIMAL(15, 2),
       allowNull: false,
     },
+    // on a credit bill: what the customer paid at the counter (the rest is the credit)
+    paid_now: {
+      type: DataTypes.DECIMAL(15, 2),
+      allowNull: true,
+    },
     payment_method: {
       type: DataTypes.ENUM('cash', 'bank', 'credit', 'cheque'),
       allowNull: true,

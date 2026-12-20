@@ -48,6 +48,8 @@ export interface Sale {
   customer_uuid?: string | null;
   payment_method?: SalePaymentMethod | null;
   total_amount: number;
+  /** credit bill: what was paid at the counter */
+  paid_now?: number | string | null;
   total_discount: number;
   gross_amount: number;
   status: SaleStatus;
@@ -116,6 +118,8 @@ export interface CreateSalePayload {
   sold_at?: string;
   items: CreateSaleItemPayload[];
   non_stock_items?: CreateNonStockSaleItemPayload[];
+  paid_now?: number;
+  paid_now_method?: 'cash' | 'bank';
 }
 
 export interface SaveDraftPayload {
@@ -133,6 +137,8 @@ export interface CompleteDraftPayload {
   cheque_no?: string | null;
   issued_date?: string | null;
   cheque_due_date?: string | null;
+  paid_now?: number;
+  paid_now_method?: 'cash' | 'bank';
 }
 
 export interface SaleMeta {

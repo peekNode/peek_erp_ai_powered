@@ -187,6 +187,10 @@ class SalesRepository {
     return await Sales.update({ status }, { where: { uuid }, transaction });
   }
 
+  async updatePaidNow(uuid, paid_now, transaction) {
+    return await Sales.update({ paid_now }, { where: { uuid }, transaction });
+  }
+
   async updatePaymentMethod(uuid, payment_method, transaction) {
     return await Sales.update({ payment_method }, { where: { uuid }, transaction });
   }

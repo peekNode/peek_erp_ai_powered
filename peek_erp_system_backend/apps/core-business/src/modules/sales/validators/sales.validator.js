@@ -67,6 +67,10 @@ const createSaleSchema = Joi.object({
       otherwise: Joi.optional().allow(null),
     }),
 
+  // Credit bill paid in part at the counter
+  paid_now: Joi.number().min(0).precision(2).optional().allow(null),
+  paid_now_method: Joi.string().valid('cash', 'bank').optional().default('cash'),
+
   // Cheque-specific
   cheque_no: Joi.string()
     .max(50)
@@ -123,6 +127,9 @@ const completeDraftSchema = Joi.object({
     }),
   issued_date: Joi.date().iso().optional().allow(null),
   cheque_due_date: Joi.date().iso().optional().allow(null),
+  // Credit bill paid in part at the counter
+  paid_now: Joi.number().min(0).precision(2).optional().allow(null),
+  paid_now_method: Joi.string().valid('cash', 'bank').optional().default('cash'),
 });
 
 // ── List Sales ────────────────────────────────────────────────────────────────

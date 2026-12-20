@@ -4,6 +4,7 @@ const purchaseOrchestrator = require('../orchestrators/purchase.orchestrator');
 const cashProcessor = require('../../finance/processors/cash.processor');
 const bankProcessor = require('../../finance/processors/bank.processor');
 const creditRepository = require('../../finance/repositories/credit.repository');
+const creditService = require('../../finance/services/credit.service');
 const chequeRepository = require('../../finance/repositories/cheque.repository');
 const installmentPlanRepository = require('../../installment/repositories/installmentPlan.repository');
 const { sequelize } = require('../../../models');
@@ -162,6 +163,8 @@ class PurchaseService {
         issued_date,
         reason,
         reference_no,
+        paid_now,
+        paid_now_method,
       } = paymentPayload;
 
       const ts = Date.now();
@@ -202,7 +205,7 @@ class PurchaseService {
       } else if (payment_type === 'credit') {
         if (!due_date) throw ApiError.badRequest('due_date is required for credit payment');
         const credit_code = await generateCode('CRD', businessId, creditRepository);
-        await creditRepository.create(
+        const credit = await creditRepository.create(
           {
             credit_code,
             business_id: businessId,
@@ -216,6 +219,14 @@ class PurchaseService {
             status: 'active',
             created_by: userId,
           },
+          t,
+        );
+        // part paid to the supplier now: the first payment on the credit
+        await creditService.payOnOpen(
+          credit,
+          businessId,
+          userId,
+          { amount: paid_now, method: paid_now_method, bank_uuid, ref: purchase.purchase_no },
           t,
         );
       } else if (payment_type === 'cheque') {

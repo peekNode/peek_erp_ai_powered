@@ -94,6 +94,9 @@ const completePurchaseSchema = Joi.object({
       then: Joi.required(),
       otherwise: Joi.optional().allow(null),
     }),
+  // Credit bill paid in part now
+  paid_now: Joi.number().min(0).precision(2).optional().allow(null),
+  paid_now_method: Joi.string().valid('cash', 'bank').optional().default('cash'),
   // Optional details
   reason: Joi.string().max(255).optional().allow(null, ''),
   reference_no: Joi.string().max(50).optional().allow(null, ''),
