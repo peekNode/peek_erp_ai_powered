@@ -28,6 +28,16 @@ function runWithRequestContext(ctx, fn) {
   return storage.run(ctx, fn);
 }
 
+/** True when the caller is the business owner (or a super admin) */
+function isOwnerRequest() {
+  const roles = storage.getStore()?.roles || [];
+  return roles.some((r) =>
+    ['owner', 'super admin', 'super_admin', 'superadmin'].includes(
+      String(typeof r === 'string' ? r : r?.name || '').trim().toLowerCase(),
+    ),
+  );
+}
+
 /** Branch uuids the current request is limited to, or null when unrestricted. */
 function currentBranchScope() {
   return storage.getStore()?.branchScope || null;
@@ -43,4 +53,10 @@ function branchScopeWhere(column = 'branch_id') {
   return scope ? { [column]: { [Op.in]: scope } } : {};
 }
 
-module.exports = { parseBranchScope, runWithRequestContext, currentBranchScope, branchScopeWhere };
+module.exports = {
+  parseBranchScope,
+  runWithRequestContext,
+  currentBranchScope,
+  branchScopeWhere,
+  isOwnerRequest,
+};

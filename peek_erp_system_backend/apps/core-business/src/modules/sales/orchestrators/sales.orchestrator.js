@@ -28,9 +28,53 @@ const { generateCode } = require('../../../utils/codeGenerator');
 const { uniqueRef } = require('../../../utils/uniqueRef');
 const ApiError = require('../../../utils/ApiError');
 const logger = require('../../../globals/logger');
+const settingsCache = require('../../../services/settings.cache');
+const { isOwnerRequest } = require('../../../utils/requestContext');
+const { Product } = require('../../../models');
 
 /** Run fn once the transaction is saved (right away if it has no commit hook) */
 const afterCommit = (t, fn) => (typeof t?.afterCommit === 'function' ? t.afterCommit(fn) : fn());
+
+
+/** The pricing rule for this bill: who is selling, and the business's discount settings */
+async function checkLinePrices(businessId, lockedBatches, nonStockItems) {
+  await settingsCache.ensureBusiness(businessId).catch(() => {});
+  const allow = settingsCache.getForBusiness(businessId, 'Sales.allow_discounts', true);
+  const rules = {
+    isOwner: isOwnerRequest(),
+    allowDiscounts: !(allow === false || allow === 'false'),
+    staffPct: Number(settingsCache.getForBusiness(businessId, 'Sales.max_discount_percentage', 5)),
+  };
+  const names = await Product.findAll({
+    where: { uuid: [...new Set(lockedBatches.map(({ batch }) => batch.product_uuid))] },
+    attributes: ['uuid', 'name'],
+  }).catch(() => []);
+  const nameOf = new Map(names.map((p) => [p.uuid, p.name]));
+  salesProcessor.checkPrices(
+    [
+      // hire purchase lines carry the down payment as their price: the contract covers the rest
+      ...lockedBatches
+        .filter(({ item }) => !item.use_installment)
+        .map(({ item, batch }) => ({
+          name: nameOf.get(batch.product_uuid),
+          listPrice: batch.selling_price,
+          cost: batch.purchase_price,
+          minPrice: batch.min_price,
+          sellingPrice: item.selling_price,
+          discount: item.discount_per_unit,
+        })),
+      ...nonStockItems.map((i) => ({
+        name: i.name,
+        listPrice: i.selling_price,
+        cost: i.cost_per_unit,
+        minPrice: 0,
+        sellingPrice: i.selling_price,
+        discount: i.discount_per_unit,
+      })),
+    ],
+    rules,
+  );
+}
 
 class SalesOrchestrator {
   /**
@@ -89,6 +133,7 @@ class SalesOrchestrator {
       }
       lockedBatches.push({ item, batch });
     }
+    await checkLinePrices(businessId, lockedBatches, nonStockItems);
 
     // ── Step 3: Redeem loyalty points ────────────────────────────────────────
     if (customer_uuid && redeemed_points && redeemed_points > 0) {
@@ -396,6 +441,7 @@ class SalesOrchestrator {
       }
       lockedBatches.push({ item, batch });
     }
+    await checkLinePrices(businessId, lockedBatches, nonStockItems);
 
     // Stock movements
     const totalItemsSold = [...stockItems, ...nonStockItems].reduce(

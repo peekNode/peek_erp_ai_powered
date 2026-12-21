@@ -46,6 +46,7 @@ import { Customer } from '@/types/crm.types';
 import { useSuggestions } from '@/hooks/useSuggestions';
 import { SuggestionBox } from './SuggestionBox';
 import { encodePriceCode } from '@/utils/priceCode';
+import { checkPrice, usePricingRules } from '@/utils/pricing';
 import { usePrintContext } from '@/hooks/usePrintContext';
 import { printSaleInvoice, type PrintContext } from '@/utils/printDocument';
 import type { Quotation } from '@/types/quotation.types';
@@ -302,6 +303,8 @@ function ProductInput({
     return () => document.removeEventListener('mousedown', handle);
   }, []);
 
+  const pricing = usePricingRules();
+
   function selectStock(stock: StockSearchResult) {
     const inCartQty =
       cart
@@ -332,9 +335,19 @@ function ProductInput({
       qtyRef.current?.focus(); return;
     }
     if (!sp || sp <= 0) { toast.error('Selling price must be positive'); return; }
-    if (sp < form.stock.min_price) {
-      toast.error(`Price below minimum (${fmt(form.stock.min_price)})`); return;
-    }
+    const priceCheck = checkPrice(
+      {
+        name: form.stock.product.name,
+        listPrice: Number(form.stock.selling_price),
+        cost: Number(form.stock.purchase_price),
+        minPrice: Number(form.stock.min_price),
+        price: sp,
+        discount: disc,
+      },
+      pricing,
+    );
+    if (priceCheck.error) { toast.error(priceCheck.error); return; }
+    if (priceCheck.warning) toast.warning(priceCheck.warning, { duration: 8000 });
 
     onAdd({
       stock_uuid: form.stock.uuid,
@@ -343,6 +356,7 @@ function ProductInput({
       product_sku: form.stock.product.sku,
       product_unit: form.stock.product.unit,
       selling_price: sp,
+      list_price: Number(form.stock.selling_price),
       min_price: form.stock.min_price,
       purchase_price: form.stock.purchase_price,
       expiry_date: form.stock.expiry_date,
@@ -664,6 +678,24 @@ function CartList({
   const installmentsLocked = useAuthStore((st) => st.user?.lockedModules?.includes('installments') ?? false);
   const [editingIdx, setEditingIdx] = useState<number | null>(null);
   const [editForm, setEditForm] = useState({ quantity: '', selling_price: '', discount_per_unit: '' });
+  const pricing = usePricingRules();
+
+  /** the price rule for a cart line at the given price and discount (cost unknown = nothing to check) */
+  function priceCheckFor(item: AnyCartItem, price: number, disc: number) {
+    if ('stock_uuid' in item) {
+      if (item.use_installment || !(Number(item.purchase_price) > 0)) return {};
+      return checkPrice({
+        name: item.product_name,
+        listPrice: Number(item.list_price ?? item.selling_price),
+        cost: Number(item.purchase_price),
+        minPrice: Number(item.min_price),
+        price,
+        discount: disc,
+      }, pricing);
+    }
+    if (!(Number(item.cost_per_unit) > 0)) return {};
+    return checkPrice({ name: item.name, listPrice: Number(item.selling_price), cost: Number(item.cost_per_unit), price, discount: disc }, pricing);
+  }
 
   function startEdit(idx: number) {
     const item = cart[idx];
@@ -688,6 +720,9 @@ function CartList({
     }
     if (isNaN(price) || price < 0) { toast.error('Invalid price'); return; }
     if (isNaN(disc) || disc < 0 || disc > price) { toast.error('Discount cannot exceed price'); return; }
+    const check = priceCheckFor(item, price, disc);
+    if (check.error) { toast.error(check.error); return; }
+    if (check.warning) toast.warning(check.warning, { duration: 8000 });
 
     onEditItem(idx, { quantity: qty, selling_price: price, discount_per_unit: disc });
     setEditingIdx(null);
@@ -857,6 +892,13 @@ function CartList({
                       />
                     </div>
                   </div>
+                  <PriceHint
+                    item={item}
+                    price={parseFloat(editForm.selling_price)}
+                    disc={parseFloat(editForm.discount_per_unit) || 0}
+                    check={priceCheckFor(item, parseFloat(editForm.selling_price), parseFloat(editForm.discount_per_unit) || 0)}
+                    isOwner={pricing.isOwner}
+                  />
 
                   {/* Installment toggle — only for HP-eligible items */}
                   {'stock_uuid' in item && item.is_installment_enabled && !installmentsLocked && (
@@ -930,6 +972,26 @@ interface PaymentPanelProps {
   banks: Array<{ uuid: string; bank_name: string; account_number?: string }>;
   /** the bill total, to show what stays on credit */
   total: number;
+}
+
+/** Under the price and discount being edited: what is wrong, or for the owner the profit left */
+function PriceHint({ item, price, disc, check, isOwner }: {
+  item: AnyCartItem;
+  price: number;
+  disc: number;
+  check: { error?: string; warning?: string };
+  isOwner: boolean;
+}) {
+  if (isNaN(price)) return null;
+  if (check.error) return <p className="text-[11px] font-bold text-rose-600">{check.error}</p>;
+  const cost = 'stock_uuid' in item ? Number(item.purchase_price) : Number(item.cost_per_unit);
+  if (!isOwner || !(cost > 0)) return null;
+  const profit = price - disc - cost;
+  return (
+    <p className={cn('text-[11px] font-bold', check.warning ? 'text-amber-600' : 'text-muted-foreground')}>
+      Cost {fmt(cost)} · profit {fmt(profit)} per unit{check.warning ? ' — low' : ''}
+    </p>
+  );
 }
 
 const PAY_MODES: { id: PayMode; label: string; icon: React.ElementType; color: string }[] = [
@@ -2163,6 +2225,7 @@ export default function SalesPage() {
       product_sku: s.product.sku,
       product_unit: s.product.unit,
       selling_price: s.selling_price,
+      list_price: Number(s.selling_price),
       min_price: s.min_price,
       purchase_price: s.purchase_price,
       expiry_date: s.expiry_date,
@@ -2425,6 +2488,7 @@ export default function SalesPage() {
               product_name: i.name,
               product_sku: i.sku,
               product_unit: i.unit,
+              list_price: Number(i.stock?.selling_price ?? i.selling_price),
               min_price: Number(i.stock?.min_price ?? 0),
               purchase_price: Number(i.stock?.purchase_price ?? 0),
               expiry_date: i.stock?.expiry_date ?? null,

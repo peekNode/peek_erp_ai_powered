@@ -188,6 +188,8 @@ export interface CartItem {
   product_sku?: string | null;
   product_unit?: string | null;
   selling_price: number;
+  /** the batch's normal selling price, before the cashier changed it (for the discount limit) */
+  list_price?: number;
   min_price: number;
   purchase_price: number;
   expiry_date?: string | null;

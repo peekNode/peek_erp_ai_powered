@@ -37,6 +37,53 @@ class SalesProcessor {
   }
 
   /**
+   * The lowest price per unit (after discount) a line may be sold at.
+   *  - nobody sells below the cost (buying) price
+   *  - the owner may go down to the cost price
+   *  - others: the cost, the batch's minimum price, and at most `staffPct` % off the list price,
+   *    whichever is highest; with discounts switched off, the list price
+   */
+  lowestPrice({ listPrice, cost, minPrice, isOwner, allowDiscounts, staffPct }) {
+    const c = Math.max(0, Number(cost) || 0);
+    if (isOwner) return { floor: c, reason: 'cost' };
+    const list = Math.max(0, Number(listPrice) || 0);
+    const byPct = allowDiscounts ? list * (1 - Math.min(100, Math.max(0, Number(staffPct) || 0)) / 100) : list;
+    const candidates = [
+      { floor: c, reason: 'cost' },
+      { floor: Math.max(0, Number(minPrice) || 0), reason: 'minimum' },
+      { floor: byPct, reason: 'staff' },
+    ];
+    return candidates.reduce((a, b) => (b.floor > a.floor ? b : a));
+  }
+
+  /**
+   * Refuses a bill with a line priced under what the cashier may give (see lowestPrice).
+   * lines: { name, listPrice, cost, minPrice, sellingPrice, discount }
+   */
+  checkPrices(lines, { isOwner, allowDiscounts, staffPct }) {
+    const money = (v) => Number(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    for (const l of lines) {
+      const net = Math.round((Number(l.sellingPrice) - (Number(l.discount) || 0)) * 100) / 100;
+      const { floor, reason } = this.lowestPrice({ ...l, isOwner, allowDiscounts, staffPct });
+      if (net + 0.004 < floor) {
+        const name = l.name || 'An item';
+        if (reason === 'cost') {
+          throw ApiError.badRequest(
+            isOwner
+              ? `${name}: ${money(net)} is below the cost price (${money(floor)}). Nobody can sell below cost.`
+              : `${name}: this price is below what the item cost. Ask the owner.`,
+            'BELOW_COST',
+          );
+        }
+        throw ApiError.badRequest(
+          `${name}: the lowest price you can give is ${money(floor)}. Ask the owner for a bigger discount.`,
+          'DISCOUNT_LIMIT',
+        );
+      }
+    }
+  }
+
+  /**
    * Loyalty points earning calculation.
    * Convention: 1 point for every 1000 units of currency paid (floor).
    */

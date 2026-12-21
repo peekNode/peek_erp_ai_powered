@@ -52,7 +52,7 @@ const requireAuth = (req, res, next) => {
       });
     }
 
-    runWithRequestContext({ branchScope }, () => next());
+    runWithRequestContext({ branchScope, roles: req.user.roles }, () => next());
   } catch (error) {
     next(error);
   }

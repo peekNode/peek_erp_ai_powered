@@ -16,6 +16,7 @@ export interface QuotationItem {
   cost_per_unit?: number | null;
   stock?: {
     available_quantity: number;
+    selling_price?: number;
     min_price: number;
     purchase_price: number;
     expiry_date?: string | null;
