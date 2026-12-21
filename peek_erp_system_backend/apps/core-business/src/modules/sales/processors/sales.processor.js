@@ -40,14 +40,17 @@ class SalesProcessor {
    * The lowest price per unit (after discount) a line may be sold at.
    *  - nobody sells below the cost (buying) price
    *  - the owner may go down to the cost price
-   *  - others: the cost, the batch's minimum price, and at most `staffPct` % off the list price,
-   *    whichever is highest; with discounts switched off, the list price
+   *  - others: at most `staffPct` % of the profit (list price − cost) off, and not under the
+   *    batch's minimum price; with discounts switched off, the list price
+   * e.g. list 1000, cost 800: profit 200, staff at 5 % may give 10 (down to 990), the owner 200.
    */
   lowestPrice({ listPrice, cost, minPrice, isOwner, allowDiscounts, staffPct }) {
     const c = Math.max(0, Number(cost) || 0);
     if (isOwner) return { floor: c, reason: 'cost' };
     const list = Math.max(0, Number(listPrice) || 0);
-    const byPct = allowDiscounts ? list * (1 - Math.min(100, Math.max(0, Number(staffPct) || 0)) / 100) : list;
+    const profit = Math.max(0, list - c);
+    const share = Math.min(100, Math.max(0, Number(staffPct) || 0)) / 100;
+    const byPct = allowDiscounts ? Math.round((list - profit * share) * 100) / 100 : list;
     const candidates = [
       { floor: c, reason: 'cost' },
       { floor: Math.max(0, Number(minPrice) || 0), reason: 'minimum' },

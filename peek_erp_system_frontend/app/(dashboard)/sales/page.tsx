@@ -987,9 +987,12 @@ function PriceHint({ item, price, disc, check, isOwner }: {
   const cost = 'stock_uuid' in item ? Number(item.purchase_price) : Number(item.cost_per_unit);
   if (!isOwner || !(cost > 0)) return null;
   const profit = price - disc - cost;
+  const list = 'stock_uuid' in item ? Number(item.list_price ?? item.selling_price) : Number(item.selling_price);
+  const full = list - cost;
+  const given = full > 0 ? Math.max(0, Math.min(100, ((list - (price - disc)) / full) * 100)) : 0;
   return (
     <p className={cn('text-[11px] font-bold', check.warning ? 'text-amber-600' : 'text-muted-foreground')}>
-      Cost {fmt(cost)} · profit {fmt(profit)} per unit{check.warning ? ' — low' : ''}
+      Cost {fmt(cost)} · profit left {fmt(profit)} per unit{given > 0 ? ` · ${given.toFixed(0)}% of the profit given` : ''}
     </p>
   );
 }

@@ -8,9 +8,14 @@ import { useEffectiveSettings } from '@/hooks/useSettings';
  * lets the till say so before the bill is sent.
  *  - nobody sells below the cost (buying) price
  *  - the owner may go down to the cost price
- *  - others: the cost, the batch's minimum price, and at most the staff discount % off the
- *    list price, whichever is highest
+ *  - others: at most the staff discount % of the profit (list price − cost), and not under the
+ *    batch's minimum price
+ * e.g. list 1000, cost 800: profit 200; staff at 5 % may give 10, the owner all 200, with a
+ * warning once the discount passes half the profit (OWNER_WARN_SHARE).
  */
+
+/** The owner is warned once a discount takes more than this share of the profit */
+export const OWNER_WARN_SHARE = 0.5;
 export interface PricingRules {
   isOwner: boolean;
   allowDiscounts: boolean;
@@ -25,7 +30,9 @@ export function lowestPrice(
   const c = Math.max(0, Number(cost) || 0);
   if (asOwner) return { floor: c, reason: 'cost' };
   const list = Math.max(0, Number(listPrice) || 0);
-  const byPct = rules.allowDiscounts ? list * (1 - Math.min(100, Math.max(0, rules.staffPct)) / 100) : list;
+  const profit = Math.max(0, list - c);
+  const share = Math.min(100, Math.max(0, rules.staffPct)) / 100;
+  const byPct = rules.allowDiscounts ? Math.round((list - profit * share) * 100) / 100 : list;
   const options = [
     { floor: c, reason: 'cost' as const },
     { floor: Math.max(0, Number(minPrice) || 0), reason: 'minimum' as const },
@@ -56,12 +63,12 @@ export function checkPrice(
     return { error: `${line.name}: the lowest price you can give is ${money(floor)}. Ask the owner for a bigger discount.` };
   }
   if (rules.isOwner && line.cost > 0) {
-    const profit = net - line.cost;
-    const pct = net > 0 ? (profit / net) * 100 : 0;
-    const staffFloor = lowestPrice(line, rules, false).floor;
-    if (net < staffFloor - 0.004 || pct < 10) {
+    const fullProfit = line.listPrice - line.cost;
+    const given = line.listPrice - net;
+    if (fullProfit > 0 && given > fullProfit * OWNER_WARN_SHARE + 0.004) {
+      const share = Math.min(100, (given / fullProfit) * 100);
       return {
-        warning: `${line.name}: only ${money(profit)} profit per unit (${pct.toFixed(1)}%) — cost ${money(line.cost)}`,
+        warning: `${line.name}: this discount gives away ${share.toFixed(0)}% of the profit — cost ${money(line.cost)}, profit left ${money(net - line.cost)} per unit`,
       };
     }
   }

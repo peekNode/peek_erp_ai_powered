@@ -98,7 +98,7 @@ const DEFINITIONS = {
     { key: 'allow_cheque_payments',     label: 'Allow Cheque Payments',       data_type: 'boolean', default_value: 'true',  is_business_level: true },
     { key: 'allow_installment_sales',   label: 'Allow Installment (HP) Sales',data_type: 'boolean', default_value: 'true',  is_business_level: true },
     { key: 'allow_discounts',           label: 'Allow Discounts',             data_type: 'boolean', default_value: 'true',  is_business_level: true },
-    { key: 'max_discount_percentage',   label: 'Max Staff Discount (%)',      data_type: 'number',  default_value: '5',    is_business_level: true,  validation_rules: { min: 0, max: 100 } },
+    { key: 'max_discount_percentage',   label: 'Max Staff Discount (% of profit)',data_type: 'number',  default_value: '5',    is_business_level: true,  validation_rules: { min: 0, max: 100 } },
     { key: 'allow_price_override',      label: 'Allow Manual Price Override', data_type: 'boolean', default_value: 'false', is_business_level: true },
     { key: 'default_credit_days',       label: 'Default Credit Due Days',     data_type: 'number',  default_value: '30',    is_business_level: true,  validation_rules: { min: 1, max: 365 } },
     { key: 'receipt_footer_text',       label: 'Receipt Footer Message',      data_type: 'string',  default_value: 'Thank you for shopping with us!', is_business_level: true, validation_rules: { maxLength: 200 } },
